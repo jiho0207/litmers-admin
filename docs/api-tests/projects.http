@@ -1,0 +1,78 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+### List projects
+GET {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### List projects (status filter)
+GET {{baseUrl}}/api/projects?status=진행
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Create project
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "contractId": "REPLACE_CONTRACT_ID",
+  "name": "신규 모바일 앱",
+  "status": "계획"
+}
+
+### Get project detail
+@projectId = REPLACE_PROJECT_ID
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Update project
+PUT {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "status": "진행"
+}
+
+### Add work item
+POST {{baseUrl}}/api/projects/{{projectId}}/work-items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "assigneeId": "REPLACE_PERSON_ID",
+  "role": "Dev",
+  "title": "프론트엔드 개발",
+  "startDate": "2025-01-15",
+  "endDate": "2025-02-28",
+  "workloadPct": 100
+}
+
+### Update work item
+@workItemId = REPLACE_WORK_ITEM_ID
+PUT {{baseUrl}}/api/projects/{{projectId}}/work-items/{{workItemId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "memo": "주간 스프린트 일정 조정",
+  "workloadPct": 80
+}
+
+### Delete work item
+DELETE {{baseUrl}}/api/projects/{{projectId}}/work-items/{{workItemId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Delete project
+DELETE {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+

@@ -1,0 +1,89 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+### List contracts
+GET {{baseUrl}}/api/contracts
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### List contracts with filters
+GET {{baseUrl}}/api/contracts?status=active&companyId=REPLACE_COMPANY_ID
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Create contract
+POST {{baseUrl}}/api/contracts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "companyId": "REPLACE_COMPANY_ID",
+  "salesOwnerId": "REPLACE_SALES_OWNER_ID",
+  "pmOwnerId": null,
+  "projectName": "새 플랫폼 구축",
+  "category": "웹",
+  "contractType": "턴키",
+  "projectTypes": ["디자인", "개발"],
+  "devModes": ["Next.js", "Node"],
+  "amount": 250000000,
+  "depositDate": "2025-01-15",
+  "startDate": "2025-01-20",
+  "expectedEndDate": "2025-05-31",
+  "notes": "1분기 런칭 목표",
+  "status": "active"
+}
+
+### Get contract detail
+@contractId = REPLACE_CONTRACT_ID
+GET {{baseUrl}}/api/contracts/{{contractId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Update contract
+PUT {{baseUrl}}/api/contracts/{{contractId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "pmOwnerId": "REPLACE_PM_OWNER_ID",
+  "status": "on_hold",
+  "notes": "고객사 요청으로 일정 조정"
+}
+
+### Create milestone
+POST {{baseUrl}}/api/contracts/{{contractId}}/milestones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "kind": "중도금",
+  "dueDate": "2025-03-01",
+  "amount": 50000000,
+  "memo": "중간 인도 시점 지급"
+}
+
+### Update milestone
+@milestoneId = REPLACE_MILESTONE_ID
+PUT {{baseUrl}}/api/contracts/{{contractId}}/milestones/{{milestoneId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "paid": true,
+  "paidDate": "2025-03-03"
+}
+
+### Delete milestone
+DELETE {{baseUrl}}/api/contracts/{{contractId}}/milestones/{{milestoneId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Delete contract
+DELETE {{baseUrl}}/api/contracts/{{contractId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+

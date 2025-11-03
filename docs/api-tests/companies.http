@@ -1,0 +1,79 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+### List companies
+GET {{baseUrl}}/api/companies?limit=20
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Search companies
+GET {{baseUrl}}/api/companies?search=주식회사
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Create company
+POST {{baseUrl}}/api/companies
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "테스트 주식회사",
+  "notes": "REST Client에서 생성 테스트"
+}
+
+### Get company detail
+@companyId = REPLACE_WITH_COMPANY_ID
+GET {{baseUrl}}/api/companies/{{companyId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Update company
+PUT {{baseUrl}}/api/companies/{{companyId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "notes": "노트 업데이트 예시"
+}
+
+### List company contacts
+GET {{baseUrl}}/api/companies/{{companyId}}/contacts
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Create company contact
+POST {{baseUrl}}/api/companies/{{companyId}}/contacts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "홍길동",
+  "phone": "010-1234-5678",
+  "email": "hong@example.com",
+  "isPrimary": true
+}
+
+### Update company contact
+@contactId = REPLACE_WITH_CONTACT_ID
+PUT {{baseUrl}}/api/companies/{{companyId}}/contacts/{{contactId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "phone": "010-1111-2222"
+}
+
+### Delete company contact
+DELETE {{baseUrl}}/api/companies/{{companyId}}/contacts/{{contactId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Delete company
+DELETE {{baseUrl}}/api/companies/{{companyId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+

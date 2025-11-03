@@ -1,0 +1,62 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+### List people
+GET {{baseUrl}}/api/people
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### List people (role filter)
+GET {{baseUrl}}/api/people?role=PM&active=true
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Create person
+POST {{baseUrl}}/api/people
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "홍길동",
+  "role": "PM",
+  "contractType": "정규직",
+  "annualSalary": 60000000,
+  "skillStacks": ["Next.js", "Supabase"],
+  "active": true
+}
+
+### Get person detail
+@personId = REPLACE_WITH_PERSON_ID
+GET {{baseUrl}}/api/people/{{personId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Update person
+PUT {{baseUrl}}/api/people/{{personId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "contractType": "프리랜서",
+  "annualSalary": 72000000
+}
+
+### Update person permissions
+PUT {{baseUrl}}/api/people/{{personId}}/permissions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "projectMenuAccess": true,
+  "projectCostAccess": true,
+  "managerDashboardAccess": true
+}
+
+### Deactivate person
+DELETE {{baseUrl}}/api/people/{{personId}}
+Authorization: Bearer {{token}}
+Accept: application/json
+
