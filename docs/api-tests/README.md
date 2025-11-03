@@ -21,7 +21,7 @@ curl "https://pjvcfvucruqzorpqknrj.supabase.co/auth/v1/token?grant_type=password
 
 1. `docs/api-tests/companies.http` 파일을 열고 상단 변수 `@baseUrl`, `@token` 값을 본인 환경에 맞게 수정합니다.
 2. 각 요청 블록(예: `### List companies`) 위에 커서를 놓고 “Send Request”를 실행하면 응답을 확인할 수 있습니다.
-3. 인력 API는 `docs/api-tests/people.http`, 계약/마일스톤 API는 `docs/api-tests/contracts.http` 파일을 사용하세요.
+3. 인력 API는 `docs/api-tests/people.http`, 계약/마일스톤 API는 `docs/api-tests/contracts.http`, 프로젝트 API는 `docs/api-tests/projects.http`, 설정/감사 로그 API는 `docs/api-tests/settings.http`, `docs/api-tests/audit-logs.http` 파일을 사용하세요.
 4. Postman, Bruno 등 다른 도구를 사용한다면 `.http` 파일 내용을 그대로 복사해도 됩니다.
 
 ## 3. 새 API가 추가될 때

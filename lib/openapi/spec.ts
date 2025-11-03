@@ -354,6 +354,41 @@ export const openApiSpec: OpenAPIV3.Document = {
         },
         additionalProperties: false,
       },
+      Settings: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          project_types: { type: 'array', items: { type: 'string' } },
+          dev_modes: { type: 'array', items: { type: 'string' } },
+          tags: { type: 'array', items: { type: 'string' }, nullable: true },
+          created_at: { type: 'string', format: 'date-time' },
+          updated_at: { type: 'string', format: 'date-time' },
+        },
+        required: ['id', 'project_types', 'dev_modes', 'created_at', 'updated_at'],
+      },
+      SettingsUpdateInput: {
+        type: 'object',
+        properties: {
+          projectTypes: { type: 'array', items: { type: 'string' } },
+          devModes: { type: 'array', items: { type: 'string' } },
+          tags: { type: 'array', items: { type: 'string' } },
+        },
+        additionalProperties: false,
+      },
+      AuditLog: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          entity_type: { type: 'string' },
+          entity_id: { type: 'string' },
+          action: { type: 'string' },
+          actor: { type: 'string' },
+          at: { type: 'string', format: 'date-time' },
+          diff: {},
+          message: { type: 'string', nullable: true },
+        },
+        required: ['id', 'entity_type', 'entity_id', 'action', 'actor', 'at'],
+      },
       Project: {
         type: 'object',
         properties: {
@@ -1509,6 +1544,97 @@ export const openApiSpec: OpenAPIV3.Document = {
             },
           },
           404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/settings': {
+      get: {
+        summary: '환경 설정 조회',
+        tags: ['Settings'],
+        responses: {
+          200: {
+            description: '성공',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: { $ref: '#/components/schemas/Settings' },
+                  },
+                  required: ['data'],
+                },
+              },
+            },
+          },
+        },
+      },
+      put: {
+        summary: '환경 설정 수정',
+        tags: ['Settings'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/SettingsUpdateInput' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: '수정된 설정',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: { $ref: '#/components/schemas/Settings' },
+                  },
+                  required: ['data'],
+                },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+        },
+      },
+    },
+    '/api/audit-logs': {
+      get: {
+        summary: '감사 로그 조회',
+        tags: ['Audit Logs'],
+        parameters: [
+          { name: 'entityType', in: 'query', schema: { type: 'string' } },
+          { name: 'entityId', in: 'query', schema: { type: 'string' } },
+          { name: 'action', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200 } },
+          { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } },
+        ],
+        responses: {
+          200: {
+            description: '성공',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: { type: 'array', items: { $ref: '#/components/schemas/AuditLog' } },
+                    pagination: {
+                      type: 'object',
+                      properties: {
+                        total: { type: 'integer' },
+                        limit: { type: 'integer' },
+                        offset: { type: 'integer' },
+                      },
+                      required: ['total', 'limit', 'offset'],
+                    },
+                  },
+                  required: ['data', 'pagination'],
+                },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
         },
       },
     },

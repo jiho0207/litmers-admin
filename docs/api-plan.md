@@ -80,6 +80,8 @@
 
 ### 3.5 Settings & Meta
 
+> ✅ `/api/settings`(조회/수정)와 `/api/audit-logs`(필터링 조회) API를 구현했습니다. Settings는 프로젝트 유형/개발 방식/태그 배열을 관리하고, Audit 로그는 엔티티/액션별로 필터링 가능합니다.
+
 | Endpoint | Method | 설명 | 요청 | 응답 | 권한 |
 |----------|--------|------|------|------|------|
 | `/api/settings` | `GET` | 드롭다운 옵션(프로젝트 유형 등) 조회. | 없음 | Settings 레코드 | `member` 이상 |

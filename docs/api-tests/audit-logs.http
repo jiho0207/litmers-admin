@@ -1,0 +1,18 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+### List audit logs (default)
+GET {{baseUrl}}/api/audit-logs
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### List audit logs filtered by entity
+GET {{baseUrl}}/api/audit-logs?entityType=Project&limit=20
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Search audit logs by keyword
+GET {{baseUrl}}/api/audit-logs?search=생성
+Authorization: Bearer {{token}}
+Accept: application/json
+

@@ -1,0 +1,20 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+### Get settings
+GET {{baseUrl}}/api/settings
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Update settings
+PUT {{baseUrl}}/api/settings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "projectTypes": ["디자인", "코드", "PM"],
+  "devModes": ["Next.js", "Supabase"],
+  "tags": ["priority-high", "beta"]
+}
+
