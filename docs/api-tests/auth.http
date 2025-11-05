@@ -1,0 +1,113 @@
+@baseUrl = http://localhost:3000
+@token = REPLACE_WITH_ACCESS_TOKEN
+
+#########################################
+# Authentication APIs
+#########################################
+
+### Sign Up - Admin Role (회원가입 - 관리자)
+# @name signupAdmin
+POST {{baseUrl}}/api/auth/signup
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "admin@litmers.com",
+  "password": "admin123456",
+  "fullName": "관리자",
+  "role": "admin"
+}
+
+### Sign Up - Manager Role (회원가입 - 매니저)
+# @name signupManager
+POST {{baseUrl}}/api/auth/signup
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "manager@litmers.com",
+  "password": "manager123456",
+  "fullName": "매니저",
+  "role": "manager"
+}
+
+### Sign Up - Member Role (회원가입 - 일반 멤버)
+# @name signupMember
+POST {{baseUrl}}/api/auth/signup
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "member@litmers.com",
+  "password": "member123456",
+  "fullName": "일반 멤버",
+  "role": "member"
+}
+
+### Sign In (로그인)
+# 실행 후 응답의 session.access_token을 복사해서 위의 @token에 붙여넣기
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "admin@litmers.com",
+  "password": "admin123456"
+}
+
+### Get Current User Profile (현재 사용자 정보)
+GET {{baseUrl}}/api/auth/profile
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Logout (로그아웃)
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer {{token}}
+Accept: application/json
+
+#########################################
+# Error Test Cases
+#########################################
+
+### Sign Up - Invalid Email (잘못된 이메일)
+POST {{baseUrl}}/api/auth/signup
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "invalid-email",
+  "password": "test123456",
+  "fullName": "Test User"
+}
+
+### Sign Up - Short Password (짧은 비밀번호)
+POST {{baseUrl}}/api/auth/signup
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "test@example.com",
+  "password": "123",
+  "fullName": "Test User"
+}
+
+### Sign In - Wrong Credentials (잘못된 인증 정보)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "nonexistent@example.com",
+  "password": "wrongpassword"
+}
+
+### Get Profile - No Token (토큰 없음)
+GET {{baseUrl}}/api/auth/profile
+Accept: application/json
+
+### Get Profile - Invalid Token (잘못된 토큰)
+GET {{baseUrl}}/api/auth/profile
+Authorization: Bearer invalid_token_here
+Accept: application/json
+

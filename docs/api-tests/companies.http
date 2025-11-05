@@ -1,6 +1,12 @@
 @baseUrl = http://localhost:3000
 @token = REPLACE_WITH_ACCESS_TOKEN
 
+# Note: 토큰을 얻으려면 auth.http 파일에서 Sign Up/Sign In을 실행하세요.
+
+#########################################
+# Company APIs
+#########################################
+
 ### List companies
 GET {{baseUrl}}/api/companies?limit=20
 Authorization: Bearer {{token}}
@@ -11,7 +17,7 @@ GET {{baseUrl}}/api/companies?search=주식회사
 Authorization: Bearer {{token}}
 Accept: application/json
 
-### Create company
+### Create company (with notes)
 POST {{baseUrl}}/api/companies
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -20,6 +26,16 @@ Accept: application/json
 {
   "name": "테스트 주식회사",
   "notes": "REST Client에서 생성 테스트"
+}
+
+### Create company (minimal - name only)
+POST {{baseUrl}}/api/companies
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "간단 테스트 회사"
 }
 
 ### Get company detail
