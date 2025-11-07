@@ -1,0 +1,13 @@
+{
+	"mcpServers": {
+		"task-master-ai": {
+			"command": "npx",
+			"args": ["-y", "task-master-ai"],
+			"env": {
+				"ANTHROPIC_API_KEY": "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",
+				"OPENAI_API_KEY": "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"
+
+			}
+		}
+	}
+}

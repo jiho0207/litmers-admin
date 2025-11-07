@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,25 +15,15 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
 import { useApproveSignup } from "@/lib/hooks/use-approvals"
+import type { ApprovalRequest, PersonRole } from "@/lib/types"
 
 interface LinkPersonDialogProps {
-  approval: {
-    id: string
-    full_name: string
-    email: string
-    role: string
-    skill_stacks: string[]
-  }
+  approval: ApprovalRequest
   open: boolean
   onClose: () => void
 }
 
-// Mock data - will be replaced with real API data in future
-const mockPeople = [
-  { id: "person-1", name: "홍길동", role: "Dev" },
-  { id: "person-2", name: "김영희", role: "Designer" },
-  { id: "person-3", name: "박철수", role: "PM" },
-]
+const ROLE_OPTIONS: PersonRole[] = ["PM", "Designer", "Dev", "No-code", "QA", "Sales"]
 
 export function LinkPersonDialog({
   approval,
@@ -44,7 +34,24 @@ export function LinkPersonDialog({
   const [selectedPersonId, setSelectedPersonId] = useState("")
   const [contractType, setContractType] = useState("")
   const [annualSalary, setAnnualSalary] = useState("")
+  const [newPersonRole, setNewPersonRole] = useState<PersonRole | "">("")
+  const [newPersonName, setNewPersonName] = useState("")
+  const [skillStacks, setSkillStacks] = useState("")
   const { mutate: approveSignup, isPending } = useApproveSignup()
+
+  useEffect(() => {
+    if (open) {
+      setLinkType(approval.candidatePeople.length > 0 ? "existing" : "new")
+      setSelectedPersonId("")
+      setContractType("")
+      setAnnualSalary("")
+      setNewPersonRole("")
+      setSkillStacks("")
+      setNewPersonName(approval.user.fullName ?? "")
+    }
+  }, [open, approval])
+
+  const candidateOptions = useMemo(() => approval.candidatePeople, [approval.candidatePeople])
 
   const handleSubmit = async () => {
     if (linkType === "existing" && !selectedPersonId) {
@@ -57,23 +64,50 @@ export function LinkPersonDialog({
       return
     }
 
-    const input = linkType === "existing"
-      ? { linkedPersonId: selectedPersonId }
-      : {
-          createNewPerson: {
-            contractType,
-            annualSalary: annualSalary ? Number(annualSalary) : undefined,
-          },
-        }
+    if (linkType === "new" && !newPersonName.trim()) {
+      alert("이름을 입력해주세요")
+      return
+    }
+
+    if (linkType === "new" && !newPersonRole) {
+      alert("직무를 선택해주세요")
+      return
+    }
+
+    const skillStackArray = skillStacks
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
 
     approveSignup(
-      { approvalId: approval.id, input },
+      {
+        approvalId: approval.id,
+        input:
+          linkType === "existing"
+            ? {
+                linkedPersonId: selectedPersonId,
+                createNewPerson: false,
+              }
+            : {
+                createNewPerson: true,
+                newPersonData: {
+                  name: newPersonName.trim(),
+                  role: newPersonRole as PersonRole,
+                  contractType,
+                  annualSalary: annualSalary ? Number(annualSalary) : undefined,
+                  skillStacks: skillStackArray.length ? skillStackArray : undefined,
+                },
+              },
+      },
       {
         onSuccess: () => {
           setLinkType("new")
           setSelectedPersonId("")
           setContractType("")
           setAnnualSalary("")
+          setNewPersonRole("")
+          setSkillStacks("")
+          setNewPersonName("")
           onClose()
         },
       }
@@ -86,7 +120,7 @@ export function LinkPersonDialog({
         <DialogHeader>
           <DialogTitle>회원가입 승인</DialogTitle>
           <DialogDescription>
-            {approval.full_name} ({approval.email})의 가입을 승인합니다
+            {approval.user.fullName ?? "이름 정보 없음"} ({approval.user.email ?? "이메일 정보 없음"})의 가입을 승인합니다
           </DialogDescription>
         </DialogHeader>
         
@@ -101,15 +135,21 @@ export function LinkPersonDialog({
                 </Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="existing" id="existing" />
-                <Label htmlFor="existing" className="font-normal cursor-pointer">
+                <RadioGroupItem value="existing" id="existing" disabled={candidateOptions.length === 0} />
+                <Label
+                  htmlFor="existing"
+                  className="font-normal cursor-pointer"
+                >
                   기존 인력과 연결
+                  {candidateOptions.length === 0 && (
+                    <span className="ml-2 text-xs text-muted-foreground">(후보 없음)</span>
+                  )}
                 </Label>
               </div>
             </RadioGroup>
           </div>
 
-          {linkType === "existing" && (
+          {linkType === "existing" && candidateOptions.length > 0 && (
             <div className="space-y-2">
               <Label htmlFor="person">연결할 인력 *</Label>
               <Select value={selectedPersonId} onValueChange={setSelectedPersonId}>
@@ -117,9 +157,9 @@ export function LinkPersonDialog({
                   <SelectValue placeholder="인력을 선택하세요" />
                 </SelectTrigger>
                 <SelectContent>
-                  {mockPeople.map((person) => (
+                  {candidateOptions.map((person) => (
                     <SelectItem key={person.id} value={person.id}>
-                      {person.name} ({person.role})
+                      {person.name ?? "이름 없음"}{person.role ? ` (${person.role})` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -129,19 +169,50 @@ export function LinkPersonDialog({
 
           {linkType === "new" && (
             <div className="space-y-4">
-              <div className="p-4 bg-gray-50 rounded-lg space-y-2">
+              <div className="p-4 bg-gray-50 rounded-lg space-y-4">
                 <h4 className="font-medium">신규 인력 정보</h4>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <span className="text-gray-600">이름:</span> {approval.full_name}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="newPersonName">이름 *</Label>
+                    <Input
+                      id="newPersonName"
+                      value={newPersonName}
+                      onChange={(e) => setNewPersonName(e.target.value)}
+                      placeholder="이름을 입력하세요"
+                      disabled={isPending}
+                    />
                   </div>
-                  <div>
-                    <span className="text-gray-600">직무:</span> {approval.role}
+                  <div className="space-y-2">
+                    <Label htmlFor="newPersonRole">직무 *</Label>
+                    <Select
+                      value={newPersonRole}
+                      onValueChange={(value) => setNewPersonRole(value as PersonRole)}
+                      disabled={isPending}
+                    >
+                      <SelectTrigger id="newPersonRole">
+                        <SelectValue placeholder="직무를 선택하세요" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLE_OPTIONS.map((role) => (
+                          <SelectItem key={role} value={role}>
+                            {role}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="col-span-2">
-                    <span className="text-gray-600">기술 스택:</span>{" "}
-                    {approval.skill_stacks.join(", ")}
-                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="newPersonStacks">기술 스택 (선택)</Label>
+                  <Input
+                    id="newPersonStacks"
+                    value={skillStacks}
+                    onChange={(e) => setSkillStacks(e.target.value)}
+                    placeholder="React, TypeScript, ..."
+                    disabled={isPending}
+                  />
+                  <p className="text-xs text-muted-foreground">쉼표(,)로 구분하여 입력하세요</p>
                 </div>
               </div>
 
@@ -185,4 +256,3 @@ export function LinkPersonDialog({
     </Dialog>
   )
 }
-

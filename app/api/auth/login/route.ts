@@ -54,28 +54,15 @@ export async function POST(request: NextRequest) {
     return success({
       user: {
         id: data.user.id,
-        email: data.user.email!,
-        user_metadata: {
-          full_name: data.user.user_metadata?.full_name || '',
-          role: data.user.user_metadata?.role || 'member',
-          status: data.user.user_metadata?.status || 'active',
-          person_id: data.user.user_metadata?.person_id,
-        },
+        email: data.user.email,
+        fullName: data.user.user_metadata?.full_name,
+        role: data.user.user_metadata?.role,
+        personId: data.user.user_metadata?.person_id,
       },
       session: {
         access_token: data.session.access_token,
         refresh_token: data.session.refresh_token,
-        expires_in: data.session.expires_in,
-        user: {
-          id: data.user.id,
-          email: data.user.email!,
-          user_metadata: {
-            full_name: data.user.user_metadata?.full_name || '',
-            role: data.user.user_metadata?.role || 'member',
-            status: data.user.user_metadata?.status || 'active',
-            person_id: data.user.user_metadata?.person_id,
-          },
-        },
+        expires_at: data.session.expires_at,
       },
     });
   } catch (error) {

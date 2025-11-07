@@ -14,12 +14,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { QuickAddDialog } from "@/components/quick-add-dialog"
-import { useAuth, useLogout } from "@/lib/hooks/use-auth"
 
 export function AppHeader() {
   const [quickAddOpen, setQuickAddOpen] = useState(false)
-  const { user } = useAuth()
-  const { mutate: logout } = useLogout()
 
   return (
     <header className="flex h-16 items-center justify-between border-b border-border bg-card px-6">
@@ -45,21 +42,12 @@ export function AppHeader() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>
-              <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium">My Account</p>
-                {user && (
-                  <p className="text-xs text-muted-foreground">{user.email}</p>
-                )}
-              </div>
-            </DropdownMenuLabel>
+            <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem>Profile</DropdownMenuItem>
             <DropdownMenuItem>Settings</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => logout()} className="text-red-600">
-              Logout
-            </DropdownMenuItem>
+            <DropdownMenuItem>Logout</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

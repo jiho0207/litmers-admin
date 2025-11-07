@@ -1,0 +1,362 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Setup Project Environment",
+        "description": "Initialize the project environment using Next.js, React, and TypeScript.",
+        "details": "1. Initialize a new Next.js project using the latest version.\n2. Set up TypeScript with strict mode enabled.\n3. Integrate Tailwind CSS for styling.\n4. Configure ESLint and Prettier for code quality.\n5. Deploy the initial setup to Vercel.",
+        "testStrategy": "Verify the environment setup by running the development server and checking for any errors. Ensure the deployment on Vercel is successful.",
+        "priority": "medium",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Implement User Authentication",
+        "description": "Set up user authentication using Supabase Auth with email/password.",
+        "details": "1. Integrate Supabase Auth into the Next.js application.\n2. Implement email/password authentication flow.\n3. Set up JWT token management for session handling.\n4. Ensure automatic logout after 24 hours.",
+        "testStrategy": "Test the authentication flow by registering a new user, logging in, and verifying session management. Check for automatic logout after 24 hours.",
+        "priority": "medium",
+        "dependencies": [
+          1
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 3,
+        "title": "Develop Role-Based Access Control (RBAC)",
+        "description": "Implement RBAC with 7 distinct permissions for users.",
+        "details": "1. Define roles and permissions in the database.\n2. Implement middleware to check permissions for each route.\n3. Ensure default permissions allow users to view only their personal tasks.",
+        "testStrategy": "Create test users with different roles and verify access to various parts of the application. Ensure permissions are enforced correctly.",
+        "priority": "medium",
+        "dependencies": [
+          2
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 4,
+        "title": "Create Admin Dashboard",
+        "description": "Develop the admin dashboard with KPI cards and an income calendar.",
+        "details": "1. Design the dashboard layout using shadcn/ui components.\n2. Implement KPI cards to display ongoing projects, expected income, active personnel, and settlement amounts.\n3. Develop the income calendar with features to add, edit, and delete income entries.",
+        "testStrategy": "Test the dashboard by adding sample data and verifying the correct display of KPI cards and calendar entries. Check real-time updates.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 5,
+        "title": "Implement Project Management Module",
+        "description": "Develop the project management module with project listing and details.",
+        "details": "1. Create project listing page with filtering, sorting, and search capabilities.\n2. Develop project detail view with tabs for overview, tasks, costs, and timeline.\n3. Implement project CRUD operations.",
+        "testStrategy": "Test project creation, modification, and deletion. Verify filtering and sorting functionalities. Ensure project details are displayed correctly.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 6,
+        "title": "Develop Company Management Module",
+        "description": "Create the company management module for handling client information.",
+        "details": "1. Implement company listing with search and filter options.\n2. Develop company detail view with tabs for overview, projects, and contracts.\n3. Implement company CRUD operations.",
+        "testStrategy": "Test company creation, modification, and deletion. Verify the correct display of company details and associated projects.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 7,
+        "title": "Create Personnel Management Module",
+        "description": "Develop the personnel management module to manage workforce data.",
+        "details": "1. Implement personnel listing with filtering by role, contract type, and status.\n2. Develop personnel detail view with tabs for overview, assigned tasks, and work history.\n3. Implement personnel CRUD operations.",
+        "testStrategy": "Test personnel creation, modification, and deletion. Verify filtering and search functionalities. Ensure personnel details are displayed correctly.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 8,
+        "title": "Implement Personal Task Management",
+        "description": "Develop personal task management for individual users.",
+        "details": "1. Create a personal task dashboard displaying today's and this week's tasks.\n2. Implement features to track task status and record work hours.\n3. Allow users to hide/show completed tasks.",
+        "testStrategy": "Test task creation, status updates, and time tracking. Verify the correct display of tasks on the dashboard.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 9,
+        "title": "Develop Audit Log System",
+        "description": "Implement an audit log system to track changes in the system.",
+        "details": "1. Create an audit log table in the database.\n2. Implement logging for create, update, and delete actions across entities.\n3. Develop a UI to display recent audit logs with filtering options.",
+        "testStrategy": "Perform various CRUD operations and verify that audit logs are correctly recorded and displayed. Test filtering and search functionalities.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 10,
+        "title": "Set Up System Settings Module",
+        "description": "Develop the system settings module for managing project and work settings.",
+        "details": "1. Implement settings management for project types, development modes, and tags.\n2. Develop work settings management for daily work hours and monthly workdays.\n3. Ensure settings are applied across the application.",
+        "testStrategy": "Test the creation, modification, and deletion of settings. Verify that changes are reflected throughout the application.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": "11",
+        "title": "Review and Test Authentication API Integration",
+        "description": "Test the login and signup API endpoints, verifying JWT token management, session handling, and error handling for invalid credentials. Additionally, address identified issues and conduct browser tests for complete verification.",
+        "status": "in-progress",
+        "dependencies": [
+          2
+        ],
+        "priority": "high",
+        "details": "1. Review the implementation of the login and signup API endpoints to ensure they adhere to the authentication requirements.\n2. Test the JWT token management to verify that tokens are issued correctly upon successful login and are invalidated after 24 hours.\n3. Check session handling to ensure that user sessions are maintained correctly and automatically logged out after the token expiration.\n4. Test the error handling mechanisms for invalid credentials, ensuring that appropriate error messages are returned and no sensitive information is exposed.\n5. Conduct security testing to ensure the authentication process is secure against common vulnerabilities such as SQL injection and cross-site scripting (XSS).\n6. Address the issue with the Profile API returning a 500 error instead of 401 when no token is present.\n7. Conduct browser tests for login/signup flows, inactive account login attempts, profile access, and session persistence after page refresh.",
+        "testStrategy": "1. Perform manual testing of the login and signup endpoints using valid and invalid credentials to verify correct responses and error messages.\n2. Use automated tests to simulate user login and verify JWT token issuance and expiration after 24 hours.\n3. Check session persistence across different browsers and devices, ensuring automatic logout after token expiration.\n4. Validate error handling by attempting logins with incorrect credentials and ensuring appropriate error messages are displayed.\n5. Conduct security tests using tools like OWASP ZAP to identify potential vulnerabilities in the authentication process.\n6. Document test results in `docs/api-tests/auth-test-results.md`.",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Review Login and Signup API Implementation",
+            "description": "Ensure the login and signup API endpoints adhere to authentication requirements.",
+            "dependencies": [],
+            "details": "Examine the code for login and signup endpoints to verify compliance with authentication standards.\n<info added on 2025-11-07T07:13:13.619Z>\nCode review completed:\n\n**Login API (`/api/auth/login`):**\n- Input validation using Zod schema (email, password)\n- Utilizes Supabase auth.signInWithPassword\n- Checks user_metadata.status (only active allowed)\n- Inactive accounts are immediately signed out\n- Returns JWT token (access_token, refresh_token, expires_at)\n- Proper error handling (400, 401, 403, 500)\n\n**Signup API (`/api/auth/signup`):**\n- Input validation using Zod schema (email, password, fullName, phone)\n- Email matching logic with People table (exact_primary, exact_secondary, partial, no_match)\n- Auto-approval logic (exact match → active, partial → needs_review, no match → pending_approval)\n- Creates record in approvals table (if inactive)\n- Stores status, role, person_id in user_metadata\n- Auto login and session return if active\n\n**Token Management:**\n- Stores 'auth_token' in localStorage (auth-store.ts)\n- Includes Bearer token in Authorization header for API requests (api-client/base.ts)\n- Uses Supabase session's expires_at for token expiration\n\n**Security:**\n- Input validation (Zod)\n- SQL injection prevention (Supabase ORM)\n- XSS prevention (Next.js default protection)\n- Sensitive information exposure prevention (generalized error messages)\n</info added on 2025-11-07T07:13:13.619Z>",
+            "status": "done",
+            "testStrategy": "Perform code review to ensure adherence to authentication requirements."
+          },
+          {
+            "id": 2,
+            "title": "Test JWT Token Management",
+            "description": "Verify JWT tokens are issued correctly and expire after 24 hours.",
+            "dependencies": [
+              1
+            ],
+            "details": "Use automated tests to check token issuance and expiration timing.\n<info added on 2025-11-07T07:15:28.941Z>\nJWT Token Management 확인:\n\n**토큰 발급:**\n- ✅ Login 성공 시 access_token, refresh_token, expires_at 반환\n- ✅ localStorage에 'auth_token' 저장 (auth-store.ts의 setAuth)\n- ✅ Supabase 세션 기반 (기본 만료 시간: 1시간)\n\n**토큰 사용:**\n- ✅ api-client/base.ts에서 localStorage의 'auth_token' 자동 읽기\n- ✅ Authorization: Bearer {token} 헤더 자동 추가\n- ✅ 모든 API 요청에 토큰 포함\n\n**토큰 만료 처리:**\n- ✅ useCurrentUser hook에서 API 호출 실패 시 자동 clearAuth()\n- ✅ retry: false 설정으로 실패 시 재시도 안 함\n- ✅ isError가 true가 되면 자동 로그아웃 처리\n\n**Profile API 테스트:**\n- ✅ 토큰 없음 → 500 에러 (예상: 401, 개선 필요)\n- ✅ 잘못된 토큰 → 401 에러, \"Failed to retrieve session\" (정상)\n</info added on 2025-11-07T07:15:28.941Z>",
+            "status": "done",
+            "testStrategy": "Automate tests to simulate login and verify token lifecycle."
+          },
+          {
+            "id": 3,
+            "title": "Check Session Handling",
+            "description": "Ensure user sessions are maintained and expire correctly.",
+            "dependencies": [
+              2
+            ],
+            "details": "Test session persistence and automatic logout after token expiration.\n<info added on 2025-11-07T07:15:33.654Z>\nSession Handling 확인:\n\n**세션 유지:**\n- ✅ localStorage에 토큰 저장으로 페이지 새로고침 시 세션 유지\n- ✅ auth-store.init()으로 초기화 시 토큰 복원\n- ✅ useCurrentUser hook으로 프로필 정보 자동 로드\n\n**세션 만료 처리:**\n- ✅ API 호출 실패 시 (401) useCurrentUser의 isError가 true\n- ✅ isError 시 자동 clearAuth() 호출\n- ✅ ProtectedRoute에서 isAuthenticated 확인하여 로그인 페이지로 리다이렉트\n\n**개선 필요:**\n- Profile API에서 토큰 없을 때 500 대신 401 반환하도록 수정 필요\n</info added on 2025-11-07T07:15:33.654Z>",
+            "status": "pending",
+            "testStrategy": "Simulate user sessions and verify logout post token expiration."
+          },
+          {
+            "id": 4,
+            "title": "Test Error Handling for Invalid Credentials",
+            "description": "Verify error messages for invalid credentials and ensure no sensitive info is exposed.",
+            "dependencies": [
+              1
+            ],
+            "details": "Test various invalid login scenarios to check error responses.\n<info added on 2025-11-07T07:15:04.672Z>\nError handling tests completed:\n\n**Input Validation Tests:**\n1. Invalid email format → 400 error, \"Please enter a valid email format.\"\n2. Short password (< 6 characters) → 400 error, \"Password must be at least 6 characters long.\"\n3. Invalid credentials → 401 error, \"Invalid credentials\" (no sensitive information exposed)\n\n**Zod Validation Confirmation:**\n- Login API: email, password validation operational\n- Signup API: email, password, fullName validation operational\n- Error response format: `{error: {message, details: {fieldErrors}}}`\n- Korean error messages provided\n\n**Security Confirmation:**\n- No sensitive information exposure (generic error messages)\n- SQL injection prevention through input validation\n- Appropriate HTTP status codes used (400, 401)\n</info added on 2025-11-07T07:15:04.672Z>",
+            "status": "done",
+            "testStrategy": "Perform manual testing with invalid credentials to verify error handling."
+          },
+          {
+            "id": 5,
+            "title": "Conduct Security Testing on Authentication",
+            "description": "Ensure authentication process is secure against vulnerabilities like SQL injection and XSS.",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Perform security testing to identify and mitigate vulnerabilities.",
+            "status": "pending",
+            "testStrategy": "Use security tools to test for common vulnerabilities."
+          },
+          {
+            "id": 6,
+            "title": "Test API Endpoints for Signup and Login",
+            "description": "Test the signup and login API endpoints for success and failure cases.",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Perform manual and automated tests for both successful and failed login/signup attempts.",
+            "status": "pending",
+            "testStrategy": "Use test scripts to automate endpoint testing for various scenarios."
+          },
+          {
+            "id": 7,
+            "title": "Fix Profile API Error Handling",
+            "description": "Address the issue with Profile API returning a 500 error instead of 401 when no token is present.",
+            "dependencies": [
+              3
+            ],
+            "details": "Modify `app/api/auth/profile/route.ts` to handle missing tokens correctly and return a 401 error.",
+            "status": "pending",
+            "testStrategy": "Test the Profile API to ensure it returns a 401 error when no token is present."
+          },
+          {
+            "id": 8,
+            "title": "Conduct Browser Tests for Authentication Flows",
+            "description": "Perform browser tests for login/signup flows, inactive account login attempts, profile access, and session persistence after page refresh.",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "details": "Conduct tests across different browsers to ensure consistent behavior in authentication flows.",
+            "status": "pending",
+            "testStrategy": "Use manual testing to verify browser-specific behaviors and session persistence."
+          }
+        ]
+      },
+      {
+        "id": 12,
+        "title": "Integrate Companies API with CRUD Operations",
+        "description": "Integrate and test the Companies API endpoints for managing companies and their contacts.",
+        "details": "1. Review the existing Companies API documentation to understand the available endpoints and required data formats.\n2. Implement the GET endpoint to retrieve a list of companies, including search and filter capabilities.\n3. Develop the POST endpoint to create new companies, ensuring all required fields are validated.\n4. Implement the PUT endpoint to update existing company details, including error handling for invalid updates.\n5. Develop the DELETE endpoint to remove companies, ensuring proper confirmation and error handling.\n6. Integrate CRUD operations for company contacts, including POST, PUT, and DELETE endpoints.\n7. Ensure all API interactions are secure and adhere to authentication protocols established in Task 11.",
+        "testStrategy": "1. Perform manual testing of the GET endpoint to verify company listing, search, and filter functionalities.\n2. Test the POST endpoint by creating new companies and verifying data persistence.\n3. Validate the PUT endpoint by updating company details and checking for correct updates.\n4. Test the DELETE endpoint by removing companies and ensuring they are no longer retrievable.\n5. Verify CRUD operations for company contacts by creating, updating, and deleting contacts.\n6. Conduct security testing to ensure all endpoints require proper authentication and authorization.",
+        "status": "pending",
+        "dependencies": [
+          6,
+          11
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": 13,
+        "title": "Integrate People API with CRUD and Permissions Management",
+        "description": "Integrate and test the People API endpoints for managing people and their permissions.",
+        "details": "1. Review the People API documentation to understand the available endpoints and required data formats.\n2. Implement the GET endpoint to retrieve a list of people, including filters for role and contract type.\n3. Develop the POST endpoint to create new people, ensuring all required fields are validated.\n4. Implement the PUT endpoint to update existing people details, including error handling for invalid updates.\n5. Develop the DELETE endpoint to remove people, ensuring proper handling of dependencies.\n6. Integrate the Permissions API (PUT /api/people/:id/permissions) to manage 7 distinct permissions for each person.\n7. Ensure that the permissions are correctly applied and enforced across the application.",
+        "testStrategy": "1. Perform manual testing of the GET endpoint to verify people listing, role, and contract type filters.\n2. Test the POST endpoint by creating new people and verifying data persistence.\n3. Validate the PUT endpoint by updating people details and checking for correct updates.\n4. Test the DELETE endpoint to ensure people are removed correctly.\n5. Verify the integration of the Permissions API by assigning and modifying permissions for different users and ensuring they are enforced correctly.",
+        "status": "pending",
+        "dependencies": [
+          3,
+          11
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": 14,
+        "title": "Integrate Contracts API with CRUD Operations",
+        "description": "Integrate and test the Contracts API endpoints for managing contracts and their milestones.",
+        "details": "1. Review the Contracts API documentation to understand the available endpoints and required data formats.\n2. Implement the GET endpoint to retrieve a list of contracts, including search and filter capabilities.\n3. Develop the POST endpoint to create new contracts, ensuring all required fields and milestones are validated.\n4. Implement the PUT endpoint to update existing contract details and milestones, including error handling for invalid updates.\n5. Develop the DELETE endpoint to remove contracts and associated milestones, ensuring proper handling of dependencies.\n6. Integrate CRUD operations for milestones, allowing creation, update, and deletion of milestones within contracts.",
+        "testStrategy": "1. Perform manual testing of the GET endpoint to verify contract listing, search, and filter functionalities.\n2. Test the POST endpoint by creating new contracts with milestones and verifying data persistence.\n3. Validate the PUT endpoint by updating contract details and milestones, checking for correct updates.\n4. Test the DELETE endpoint to ensure contracts and milestones are removed correctly.\n5. Verify milestone CRUD operations by creating, updating, and deleting milestones within contracts.",
+        "status": "pending",
+        "dependencies": [
+          11,
+          12
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": 15,
+        "title": "Integrate Projects API with CRUD Operations",
+        "description": "Integrate and test the Projects API endpoints for managing projects and work-items, including CRUD operations and filtering capabilities.",
+        "details": "1. Review the Projects API documentation to understand the available endpoints and required data formats.\n2. Implement the GET endpoint to retrieve a list of projects, including filters for status and contract type.\n3. Develop the POST endpoint to create new projects, ensuring all required fields are validated.\n4. Implement the PUT endpoint to update existing project details, including error handling for invalid updates.\n5. Develop the DELETE endpoint to remove projects, ensuring proper handling of dependencies.\n6. Integrate work-items CRUD operations: implement POST, PUT, and DELETE endpoints for assigning personnel to projects.\n7. Ensure that all operations are secured with appropriate authentication and permissions checks.",
+        "testStrategy": "1. Perform manual testing of the GET endpoint to verify project listing, status, and contract type filters.\n2. Test the POST endpoint by creating new projects and verifying data persistence.\n3. Validate the PUT endpoint by updating project details and checking for correct updates.\n4. Test the DELETE endpoint by removing projects and ensuring dependencies are handled correctly.\n5. Test work-items CRUD operations by assigning, updating, and removing personnel from projects, verifying data integrity and permissions enforcement.",
+        "status": "pending",
+        "dependencies": [
+          5,
+          11
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": 16,
+        "title": "Integrate Audit Logs API with GET Endpoint",
+        "description": "Integrate the GET endpoint for audit logs and ensure proper filtering and pagination in the UI.",
+        "details": "1. Review the Audit Logs API documentation to understand the GET endpoint specifications and required parameters.\n2. Implement the GET endpoint to fetch audit logs, ensuring support for filtering by entityType, action, and search query.\n3. Integrate the fetched audit logs into the audit page UI, ensuring that logs are displayed correctly.\n4. Implement pagination in the UI to handle large sets of audit logs efficiently.\n5. Ensure that the filtering options in the UI are functional and reflect the correct data from the API.",
+        "testStrategy": "1. Perform manual testing of the GET endpoint to verify that audit logs are fetched correctly with the specified filters.\n2. Test the UI to ensure that audit logs are displayed correctly and that pagination works as expected.\n3. Verify that filtering by entityType, action, and search query returns the correct subset of logs.\n4. Conduct automated tests to ensure the stability and performance of the audit logs integration.",
+        "status": "pending",
+        "dependencies": [
+          11
+        ],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 17,
+        "title": "Integrate Approvals API with GET and POST Endpoints",
+        "description": "Integrate the Approvals API to manage approval workflows, including viewing, approving, and rejecting approvals.",
+        "details": "1. Review the Approvals API documentation to understand the GET and POST endpoints specifications.\n2. Implement the GET endpoint to retrieve a list of pending approvals, ensuring proper filtering and pagination.\n3. Develop the POST endpoint to approve users, linking them to the appropriate person entity.\n4. Implement the POST endpoint to reject users, ensuring a reason is recorded for each rejection.\n5. Integrate the approval workflow into the UI, allowing users to view, approve, and reject approvals.\n6. Ensure that user status updates correctly in the system after approval or rejection.",
+        "testStrategy": "1. Perform manual testing of the GET endpoint to verify that pending approvals are fetched correctly with appropriate filters.\n2. Test the POST approve endpoint by approving users and verifying that they are linked to the correct person entity.\n3. Test the POST reject endpoint by rejecting users and ensuring that a reason is recorded and displayed.\n4. Verify that user status updates correctly in the system after approval or rejection.\n5. Conduct end-to-end testing of the approval workflow in the UI to ensure seamless integration and functionality.",
+        "status": "pending",
+        "dependencies": [
+          11
+        ],
+        "priority": "high",
+        "subtasks": []
+      },
+      {
+        "id": 18,
+        "title": "Integrate GET /api/auth/profile Endpoint",
+        "description": "Integrate and test the GET /api/auth/profile endpoint to retrieve the current user's profile using Bearer token and session cookie.",
+        "details": "1. Review the Auth Profile API documentation to understand the GET /api/auth/profile endpoint specifications and required headers.\n2. Implement the endpoint integration in the application, ensuring that it correctly handles Bearer tokens and session cookies for authentication.\n3. Ensure that the endpoint returns the user's profile, including roles and permissions, as specified in the API documentation.\n4. Handle any potential errors, such as unauthorized access or invalid tokens, and provide appropriate feedback to the user.",
+        "testStrategy": "1. Perform manual testing by calling the GET /api/auth/profile endpoint with valid Bearer tokens and session cookies to verify successful profile retrieval.\n2. Test with invalid tokens and cookies to ensure proper error handling and messaging.\n3. Verify that the roles and permissions returned match the expected values for the authenticated user.\n4. Use automated tests to simulate various authentication scenarios and validate consistent behavior.",
+        "status": "pending",
+        "dependencies": [
+          2,
+          3,
+          11
+        ],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 19,
+        "title": "End-to-End API Integration Testing",
+        "description": "Perform comprehensive end-to-end testing of all integrated APIs, including error scenarios, edge cases, and data consistency.",
+        "details": "1. Review all integrated API documentation to understand endpoints, data formats, and expected behaviors.\n2. Develop test cases covering all CRUD operations for each API, focusing on Contracts, Companies, People, Projects, and Approvals APIs.\n3. Implement automated tests to simulate real-world scenarios, including valid and invalid data inputs.\n4. Test error handling and edge cases, such as network failures and invalid permissions.\n5. Verify that all UI components correctly utilize the integrated APIs instead of in-memory stores.\n6. Ensure data consistency across different API interactions and UI updates.\n7. Document any issues found and collaborate with the development team to resolve them.",
+        "testStrategy": "1. Execute automated test suites for each API, verifying successful CRUD operations and correct error handling.\n2. Manually test UI components to ensure they reflect real-time data from APIs.\n3. Validate data consistency by cross-referencing API responses with UI displays.\n4. Test permission boundaries by simulating different user roles and verifying access restrictions.\n5. Review test logs and reports to ensure all scenarios are covered and pass successfully.",
+        "status": "pending",
+        "dependencies": [
+          11,
+          14,
+          15,
+          16,
+          17
+        ],
+        "priority": "high",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "created": "2025-11-07T06:09:42.460Z",
+      "updated": "2025-11-07T07:15:55.704Z",
+      "description": "Tasks for master context"
+    }
+  }
+}

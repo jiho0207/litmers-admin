@@ -6,20 +6,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import type { PersonRole } from "@/lib/types"
 import { useSignup } from "@/lib/hooks/use-auth"
-
-const ROLES: PersonRole[] = ["PM", "Designer", "Dev", "No-code", "QA", "Sales"]
 
 export function SignupForm() {
   const [formData, setFormData] = useState({
-    name: "",
+    fullName: "",
     email: "",
+    phone: "",
     password: "",
     confirmPassword: "",
-    role: "" as PersonRole,
-    skillStacks: "",
   })
   const [error, setError] = useState("")
   const { mutate: signup, isPending } = useSignup()
@@ -32,20 +27,13 @@ export function SignupForm() {
       setError("비밀번호가 일치하지 않습니다")
       return
     }
+    const phone = formData.phone.trim()
 
-    if (!formData.role) {
-      setError("직무를 선택해주세요")
-      return
-    }
-
-    const skillStacks = formData.skillStacks.split(",").map(s => s.trim()).filter(Boolean)
-    
     signup({
-      name: formData.name,
+      fullName: formData.fullName.trim(),
       email: formData.email,
       password: formData.password,
-      role: formData.role,
-      skillStacks: skillStacks.length > 0 ? skillStacks : undefined,
+      phone: phone ? phone : undefined,
     })
   }
 
@@ -66,13 +54,13 @@ export function SignupForm() {
           )}
           
           <div className="space-y-2">
-            <Label htmlFor="name">이름 *</Label>
+            <Label htmlFor="fullName">이름 *</Label>
             <Input
-              id="name"
+              id="fullName"
               type="text"
               placeholder="홍길동"
-              value={formData.name}
-              onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+              value={formData.fullName}
+              onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
               required
               disabled={isPending}
             />
@@ -92,36 +80,16 @@ export function SignupForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="role">직무 *</Label>
-            <Select
-              value={formData.role}
-              onValueChange={(value) => setFormData(prev => ({ ...prev, role: value as PersonRole }))}
-              disabled={isPending}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="직무를 선택하세요" />
-              </SelectTrigger>
-              <SelectContent>
-                {ROLES.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {role}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="skillStacks">기술 스택 (선택)</Label>
+            <Label htmlFor="phone">전화번호 (선택)</Label>
             <Input
-              id="skillStacks"
-              type="text"
-              placeholder="React, TypeScript, Node.js"
-              value={formData.skillStacks}
-              onChange={(e) => setFormData(prev => ({ ...prev, skillStacks: e.target.value }))}
+              id="phone"
+              type="tel"
+              placeholder="010-1234-5678"
+              value={formData.phone}
+              onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
               disabled={isPending}
             />
-            <p className="text-xs text-gray-500">쉼표(,)로 구분하여 입력하세요</p>
+            <p className="text-xs text-gray-500">승인 절차 연락 용도로만 사용됩니다.</p>
           </div>
 
           <div className="space-y-2">
@@ -166,4 +134,3 @@ export function SignupForm() {
     </Card>
   )
 }
-

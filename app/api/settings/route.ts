@@ -41,6 +41,8 @@ export async function PUT(request: NextRequest) {
       project_types: parsed.data.projectTypes,
       dev_modes: parsed.data.devModes,
       tags: parsed.data.tags,
+      work_hours_per_day: parsed.data.workHoursPerDay,
+      work_days_this_month: parsed.data.workDaysThisMonth,
     });
 
     return success(updated);
@@ -53,4 +55,3 @@ export async function PUT(request: NextRequest) {
     return failure(500, 'Unexpected error');
   }
 }
-

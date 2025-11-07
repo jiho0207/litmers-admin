@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -26,13 +26,26 @@ import { X, Info } from "lucide-react"
 interface PersonFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSubmit: (person: Omit<Person, "id" | "createdAt" | "updatedAt">) => void
+  onSubmit: (person: Omit<Person, "id" | "createdAt" | "updatedAt">) => Promise<void> | void
+  defaultValues?: Partial<Omit<Person, "id" | "createdAt" | "updatedAt">>
+  emailReadOnly?: boolean
 }
+const DEFAULT_PERMISSIONS = {
+  viewAllPersonalWork: false,
+  accessProjectManagement: false,
+  viewProjectCosts: false,
+  accessCompanyManagement: false,
+  accessPeopleManagement: false,
+  accessAdminDashboard: false,
+  accessSettings: false,
+} as const
 
-export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDialogProps) {
+export function PersonFormDialog({ open, onOpenChange, onSubmit, defaultValues, emailReadOnly }: PersonFormDialogProps) {
   const { toast } = useToast()
+
   const [formData, setFormData] = useState({
     name: "",
+    email: "",
     role: "Dev" as Person["role"],
     contractType: "정규직" as Person["contractType"],
     annualSalary: "",
@@ -40,21 +53,33 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
   })
   const [skillInput, setSkillInput] = useState("")
   const [skills, setSkills] = useState<string[]>([])
+  const [permissions, setPermissions] = useState({ ...DEFAULT_PERMISSIONS })
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const [permissions, setPermissions] = useState({
-    viewAllPersonalWork: false,
-    accessProjectManagement: false,
-    viewProjectCosts: false,
-    accessCompanyManagement: false,
-    accessPeopleManagement: false,
-    accessAdminDashboard: false,
-    accessSettings: false,
-  })
+  const applyDefaults = (values?: Partial<Omit<Person, "id" | "createdAt" | "updatedAt">>) => {
+    setFormData({
+      name: values?.name ?? "",
+      email: values?.email ?? "",
+      role: values?.role ?? "Dev",
+      contractType: values?.contractType ?? "정규직",
+      annualSalary: values?.annualSalary ? String(values.annualSalary) : "",
+      active: values?.active ?? true,
+    })
+    setSkills(values?.skillStacks ?? [])
+    setPermissions(values?.permissions ?? { ...DEFAULT_PERMISSIONS })
+    setSkillInput("")
+  }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (open) {
+      applyDefaults(defaultValues)
+    }
+  }, [open, defaultValues])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.name) {
+    if (!formData.name.trim()) {
       toast({
         title: "입력 오류",
         description: "이름을 입력해주세요.",
@@ -63,47 +88,51 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
       return
     }
 
-    onSubmit({
-      name: formData.name,
-      role: formData.role,
-      contractType: formData.contractType,
-      annualSalary: formData.annualSalary ? Number.parseFloat(formData.annualSalary) : undefined,
-      skillStacks: skills,
-      active: formData.active,
-      permissions,
-    })
+    if (!formData.email.trim()) {
+      toast({
+        title: "입력 오류",
+        description: "이메일을 입력해주세요.",
+        variant: "destructive",
+      })
+      return
+    }
 
-    // Reset form
-    setFormData({
-      name: "",
-      role: "Dev",
-      contractType: "정규직",
-      annualSalary: "",
-      active: true,
-    })
-    setSkills([])
-    setSkillInput("")
-    setPermissions({
-      viewAllPersonalWork: false,
-      accessProjectManagement: false,
-      viewProjectCosts: false,
-      accessCompanyManagement: false,
-      accessPeopleManagement: false,
-      accessAdminDashboard: false,
-      accessSettings: false,
-    })
-    onOpenChange(false)
+    try {
+      setIsSubmitting(true)
+      await onSubmit({
+        name: formData.name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        role: formData.role,
+        contractType: formData.contractType,
+        annualSalary: formData.annualSalary ? Number.parseFloat(formData.annualSalary) : undefined,
+        skillStacks: skills,
+        active: formData.active,
+        permissions,
+      })
+
+      applyDefaults(undefined)
+      onOpenChange(false)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "등록 처리 중 오류가 발생했습니다."
+      toast({
+        title: "등록 실패",
+        description: message,
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const addSkill = () => {
     if (skillInput.trim() && !skills.includes(skillInput.trim())) {
-      setSkills([...skills, skillInput.trim()])
+      setSkills((prev) => [...prev, skillInput.trim()])
       setSkillInput("")
     }
   }
 
   const removeSkill = (skill: string) => {
-    setSkills(skills.filter((s) => s !== skill))
+    setSkills((prev) => prev.filter((s) => s !== skill))
   }
 
   const toggleAllPermissions = (enabled: boolean) => {
@@ -175,6 +204,20 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="이름 입력"
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="email">이메일 *</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="name@example.com"
+                disabled={isSubmitting}
+                readOnly={emailReadOnly}
               />
             </div>
 
@@ -220,6 +263,7 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                 value={formData.annualSalary}
                 onChange={(e) => setFormData({ ...formData, annualSalary: e.target.value })}
                 placeholder="0"
+                disabled={isSubmitting}
               />
             </div>
 
@@ -237,8 +281,9 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                     }
                   }}
                   placeholder="스킬 입력 후 Enter"
+                  disabled={isSubmitting}
                 />
-                <Button type="button" onClick={addSkill}>
+                <Button type="button" onClick={addSkill} disabled={isSubmitting}>
                   추가
                 </Button>
               </div>
@@ -246,7 +291,7 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                 {skills.map((skill) => (
                   <Badge key={skill} variant="secondary" className="gap-1">
                     {skill}
-                    <button type="button" onClick={() => removeSkill(skill)} className="ml-1">
+                    <button type="button" onClick={() => removeSkill(skill)} className="ml-1" disabled={isSubmitting}>
                       <X className="h-3 w-3" />
                     </button>
                   </Badge>
@@ -260,6 +305,7 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                 id="active"
                 checked={formData.active}
                 onCheckedChange={(checked) => setFormData({ ...formData, active: checked })}
+                disabled={isSubmitting}
               />
             </div>
           </div>
@@ -275,7 +321,12 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                   <Label htmlFor="toggle-all" className="text-sm font-normal">
                     {allPermissionsEnabled ? "모두 비허용" : "모두 허용"}
                   </Label>
-                  <Switch id="toggle-all" checked={allPermissionsEnabled} onCheckedChange={toggleAllPermissions} />
+                  <Switch
+                    id="toggle-all"
+                    checked={allPermissionsEnabled}
+                    onCheckedChange={toggleAllPermissions}
+                    disabled={isSubmitting}
+                  />
                 </div>
               </div>
             </CardHeader>
@@ -300,6 +351,7 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
                       id={item.key}
                       checked={permissions[item.key]}
                       onCheckedChange={(checked) => setPermissions((prev) => ({ ...prev, [item.key]: checked }))}
+                      disabled={isSubmitting}
                     />
                   </div>
                 ))}
@@ -308,10 +360,12 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
           </Card>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
               취소
             </Button>
-            <Button type="submit">등록</Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "등록 중..." : "등록"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

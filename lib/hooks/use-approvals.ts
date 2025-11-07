@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { approvalsApi, type ApproveInput, type RejectInput } from '@/lib/api-client/approvals';
+import { approvalsApi } from '@/lib/api-client/approvals';
 import { useToast } from '@/hooks/use-toast';
+import type { ApproveUserInput, RejectUserInput } from '@/lib/validation/auth';
 
 export function useApprovals() {
   return useQuery({
@@ -15,8 +16,7 @@ export function useApproveSignup() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationKey: ['approveSignup'],
-    mutationFn: ({ approvalId, input }: { approvalId: string; input: ApproveInput }) =>
+    mutationFn: ({ approvalId, input }: { approvalId: string; input: ApproveUserInput }) =>
       approvalsApi.approve(approvalId, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['approvals'] });
@@ -40,8 +40,7 @@ export function useRejectSignup() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationKey: ['rejectSignup'],
-    mutationFn: ({ approvalId, input }: { approvalId: string; input: RejectInput }) =>
+    mutationFn: ({ approvalId, input }: { approvalId: string; input: RejectUserInput }) =>
       approvalsApi.reject(approvalId, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['approvals'] });
@@ -59,4 +58,3 @@ export function useRejectSignup() {
     },
   });
 }
-

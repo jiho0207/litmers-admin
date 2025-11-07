@@ -35,19 +35,32 @@ export const approvalIdParamSchema = z.object({
   approvalId: z.string().uuid('유효한 승인 ID가 아닙니다.'),
 });
 
-export const approveUserSchema = z.object({
-  linkedPersonId: z.string().uuid('유효한 인력 ID가 아닙니다.').optional(),
-  createNewPerson: z.boolean().optional().default(false),
-  newPersonData: z
-    .object({
-      name: z.string().min(1),
-      role: z.enum(['PM', 'Designer', 'Dev', 'No-code', 'QA', 'Sales']),
-      contractType: z.enum(['정규직', '계약직', '프리랜서']),
-      annualSalary: z.number().optional(),
-      skillStacks: z.array(z.string()).optional(),
-    })
-    .optional(),
-});
+export const approveUserSchema = z
+  .object({
+    linkedPersonId: z.string().trim().min(1, '인력 ID는 필수입니다.').optional(),
+    createNewPerson: z.boolean().optional().default(false),
+    newPersonData: z
+      .object({
+        name: z.string().min(1),
+        role: z.enum(['PM', 'Designer', 'Dev', 'No-code', 'QA', 'Sales']),
+        contractType: z.enum(['정규직', '계약직', '프리랜서']),
+        annualSalary: z.number().optional(),
+        skillStacks: z.array(z.string()).optional(),
+      })
+      .optional(),
+  })
+  .refine(
+    (value) => {
+      if (value.createNewPerson) {
+        return Boolean(value.newPersonData);
+      }
+      return Boolean(value.linkedPersonId);
+    },
+    {
+      message: '신규 생성 또는 기존 인력 연결 중 하나를 선택해야 합니다.',
+      path: ['linkedPersonId'],
+    }
+  );
 
 export const rejectUserSchema = z.object({
   reason: z.string().min(1, '거절 사유는 필수입니다.').max(500),
@@ -57,4 +70,3 @@ export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ApproveUserInput = z.infer<typeof approveUserSchema>;
 export type RejectUserInput = z.infer<typeof rejectUserSchema>;
-

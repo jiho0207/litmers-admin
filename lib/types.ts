@@ -31,6 +31,9 @@ export interface Person {
   name: string
   role: PersonRole
   contractType: ContractType
+  email?: string | null
+  secondaryEmail?: string | null
+  phone?: string | null
   annualSalary?: number
   skillStacks: string[]
   active: boolean
@@ -140,4 +143,93 @@ export interface Settings {
   tags: string[]
   workHoursPerDay: number
   workDaysThisMonth: string[] // Array of date strings (YYYY-MM-DD) that are work days
+}
+
+export type AppRole = "admin" | "manager" | "member"
+
+export type AuthStatus = "active" | "pending_approval" | "needs_review" | "rejected"
+
+export interface AuthUser {
+  id: string
+  email: string | null
+  fullName: string | null
+  role: AppRole
+  personId: string | null
+  status?: AuthStatus
+}
+
+export interface AuthSession {
+  access_token: string
+  refresh_token: string
+  expires_at: number | null
+}
+
+export interface LoginResponse {
+  user: AuthUser
+  session: AuthSession
+}
+
+export type SignupMatchType = "exact_primary" | "exact_secondary" | "partial" | "no_match"
+
+export interface SignupResponse {
+  user: AuthUser & {
+    matchType: SignupMatchType
+  }
+  session: AuthSession | null
+  message: string
+}
+
+export interface SupabaseUserSummary {
+  id: string
+  email: string | null
+  lastSignInAt: string | null
+  factors: unknown
+}
+
+export interface AppProfile {
+  id: string
+  role: AppRole
+  email: string | null
+  fullName: string | null
+  personId: string | null
+  metadata: Record<string, unknown>
+}
+
+export interface CurrentUserResponse {
+  user: SupabaseUserSummary
+  profile: AppProfile
+}
+
+export interface ApprovalSignupUser {
+  id: string
+  email: string | null
+  fullName: string | null
+  phone: string | null
+  role: AppRole
+  status: AuthStatus | null | undefined
+}
+
+export interface ApprovalCandidatePerson {
+  id: string
+  name: string | null
+  role: string | null
+  email: string | null
+  secondaryEmail: string | null
+  phone: string | null
+}
+
+export interface ApprovalRequest {
+  id: string
+  status: "pending" | "approved" | "rejected"
+  matchType: SignupMatchType
+  createdAt: string
+  reviewedAt: string | null
+  reviewedBy: string | null
+  rejectionReason: string | null
+  linkedPersonId: string | null
+  user: ApprovalSignupUser
+  candidatePeople: ApprovalCandidatePerson[]
+  matchSummary: {
+    candidateCount: number
+  }
 }

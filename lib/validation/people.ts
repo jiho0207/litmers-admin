@@ -24,6 +24,12 @@ export const personListQuerySchema = z.object({
 
 export const personCreateSchema = z.object({
   name: z.string().trim().min(1, '이름은 필수입니다.').max(120),
+  email: z
+    .string()
+    .trim()
+    .min(1, '이메일은 필수입니다.')
+    .email('유효한 이메일 주소를 입력해주세요.')
+    .transform((value) => value.toLowerCase()),
   role: z.enum(['PM', 'Designer', 'Dev', 'No-code', 'QA', 'Sales']),
   contractType: z.enum(['정규직', '계약직', '프리랜서']),
   annualSalary: z.number().nonnegative().optional(),
@@ -58,4 +64,3 @@ export const personPermissionsUpdateSchema = personPermissionsSchema.refine(
 export type PersonPermissionsInput = z.infer<typeof personPermissionsSchema>;
 export type PersonCreateInput = z.infer<typeof personCreateSchema>;
 export type PersonUpdateInput = z.infer<typeof personUpdateSchema>;
-

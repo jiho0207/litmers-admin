@@ -47,13 +47,19 @@ export async function POST(
       throw new ApiError(400, 'Approval already processed');
     }
 
+    const {
+      data: userResult,
+      error: userLookupError,
+    } = await adminClient.auth.admin.getUserById(approval.user_id);
+
+    if (userLookupError || !userResult?.user) {
+      throw new ApiError(500, 'Failed to load user for approval', userLookupError?.message);
+    }
+
     let finalPersonId = linkedPersonId;
 
     // Create new person if requested
     if (createNewPerson && newPersonData) {
-      // Get user data for creating person
-      const { data: userData } = await adminClient.auth.admin.getUserById(approval.user_id);
-
       const { data: newPerson, error: personError } = await adminClient
         .from('people')
         .insert({
@@ -62,8 +68,8 @@ export async function POST(
           contract_type: newPersonData.contractType,
           annual_salary: newPersonData.annualSalary,
           skill_stacks: newPersonData.skillStacks || [],
-          email: userData?.user.email,
-          phone: userData?.user.user_metadata?.phone,
+          email: userResult.user.email,
+          phone: userResult.user.user_metadata?.phone,
           active: true,
         })
         .select()
@@ -80,7 +86,7 @@ export async function POST(
     const { error: updateApprovalError } = await adminClient
       .from('approvals')
       .update({
-        status: 'approved',
+        status: 'active',
         linked_person_id: finalPersonId,
         reviewed_by: profile.email || profile.id,
         reviewed_at: new Date().toISOString(),
@@ -92,15 +98,15 @@ export async function POST(
     }
 
     // Update user status and link person
-    const { error: userUpdateError } = await adminClient.auth.admin.updateUserById(
-      approval.user_id,
-      {
-        user_metadata: {
-          status: 'active',
-          person_id: finalPersonId,
-        },
-      }
-    );
+    const updatedMetadata = {
+      ...(userResult.user.user_metadata ?? {}),
+      status: 'active',
+      person_id: finalPersonId,
+    } as Record<string, unknown>;
+
+    const { error: userUpdateError } = await adminClient.auth.admin.updateUserById(approval.user_id, {
+      user_metadata: updatedMetadata,
+    });
 
     if (userUpdateError) {
       throw new ApiError(500, 'Failed to update user', userUpdateError.message);
@@ -123,4 +129,3 @@ export async function POST(
     return failure(500, 'Unexpected error');
   }
 }
-

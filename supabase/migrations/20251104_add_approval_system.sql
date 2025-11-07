@@ -4,9 +4,7 @@ CREATE TYPE approval_status AS ENUM ('pending', 'approved', 'rejected');
 -- Add match type enum  
 CREATE TYPE match_type AS ENUM ('exact_primary', 'exact_secondary', 'partial', 'no_match');
 
--- Add user status to track approval state
-ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending_approval';
--- Possible values: 'active', 'pending_approval', 'needs_review', 'rejected'
+-- NOTE: User approval status is stored in auth.user_metadata.status, avoiding direct mutations to auth.users ownership-protected columns.
 
 -- Create approvals table
 CREATE TABLE IF NOT EXISTS public.approvals (
@@ -39,7 +37,8 @@ GRANT ALL ON TABLE public.approvals TO anon;
 GRANT ALL ON TABLE public.approvals TO authenticated;
 GRANT ALL ON TABLE public.approvals TO service_role;
 
--- Add secondary_email to people table for matching
+-- Ensure people table carries primary/secondary email and phone fields for matching
+ALTER TABLE public.people ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE public.people ADD COLUMN IF NOT EXISTS secondary_email TEXT;
 ALTER TABLE public.people ADD COLUMN IF NOT EXISTS phone TEXT;
 
@@ -50,4 +49,3 @@ COMMENT ON TABLE public.approvals IS '회원가입 승인 요청 및 인력 매�
 COMMENT ON COLUMN public.approvals.match_type IS 'exact_primary: 주 이메일 일치, exact_secondary: 보조 이메일 일치, partial: 부분 일치, no_match: 일치 없음';
 COMMENT ON COLUMN public.approvals.candidate_people_ids IS '매칭 가능한 인력 후보 ID 목록';
 COMMENT ON COLUMN public.approvals.linked_person_id IS '승인 후 연결된 인력 ID';
-

@@ -244,15 +244,67 @@ export type Database = {
           },
         ]
       }
+      approvals: {
+        Row: {
+          candidate_people_ids: string[]
+          created_at: string
+          id: string
+          linked_person_id: string | null
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["approval_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          candidate_people_ids?: string[]
+          created_at?: string
+          id?: string
+          linked_person_id?: string | null
+          match_type: Database["public"]["Enums"]["match_type"]
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["approval_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          candidate_people_ids?: string[]
+          created_at?: string
+          id?: string
+          linked_person_id?: string | null
+          match_type?: Database["public"]["Enums"]["match_type"]
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["approval_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approvals_linked_person_id_fkey"
+            columns: ["linked_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       people: {
         Row: {
           active: boolean
           annual_salary: number | null
           contract_type: Database["public"]["Enums"]["contract_type"]
           created_at: string
+          email: string | null
           id: string
           name: string
+          phone: string | null
           role: Database["public"]["Enums"]["person_role"]
+          secondary_email: string | null
           skill_stacks: string[]
           updated_at: string
         }
@@ -261,9 +313,12 @@ export type Database = {
           annual_salary?: number | null
           contract_type: Database["public"]["Enums"]["contract_type"]
           created_at?: string
+          email?: string | null
           id?: string
           name: string
+          phone?: string | null
           role: Database["public"]["Enums"]["person_role"]
+          secondary_email?: string | null
           skill_stacks?: string[]
           updated_at?: string
         }
@@ -272,9 +327,12 @@ export type Database = {
           annual_salary?: number | null
           contract_type?: Database["public"]["Enums"]["contract_type"]
           created_at?: string
+          email?: string | null
           id?: string
           name?: string
+          phone?: string | null
           role?: Database["public"]["Enums"]["person_role"]
+          secondary_email?: string | null
           skill_stacks?: string[]
           updated_at?: string
         }
@@ -322,6 +380,8 @@ export type Database = {
           id: string
           project_types: string[]
           tags: string[] | null
+          work_days_this_month: string[]
+          work_hours_per_day: number
           updated_at: string
         }
         Insert: {
@@ -330,6 +390,8 @@ export type Database = {
           id?: string
           project_types?: string[]
           tags?: string[] | null
+          work_days_this_month?: string[]
+          work_hours_per_day?: number
           updated_at?: string
         }
         Update: {
@@ -338,6 +400,8 @@ export type Database = {
           id?: string
           project_types?: string[]
           tags?: string[] | null
+          work_days_this_month?: string[]
+          work_hours_per_day?: number
           updated_at?: string
         }
         Relationships: []
@@ -625,6 +689,7 @@ export type Database = {
       }
     }
     Enums: {
+      approval_status: "pending_approval" | "active"
       audit_action: "CREATE" | "UPDATE" | "DELETE"
       audit_entity:
         | "Company"

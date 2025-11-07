@@ -19,6 +19,7 @@ Accept: application/json
 
 {
   "name": "홍길동",
+  "email": "hong@example.com",
   "role": "PM",
   "contractType": "정규직",
   "annualSalary": 60000000,
@@ -59,4 +60,3 @@ Accept: application/json
 DELETE {{baseUrl}}/api/people/{{personId}}
 Authorization: Bearer {{token}}
 Accept: application/json
-

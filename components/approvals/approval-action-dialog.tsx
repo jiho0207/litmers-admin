@@ -13,13 +13,10 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { useRejectSignup } from "@/lib/hooks/use-approvals"
+import type { ApprovalRequest } from "@/lib/types"
 
 interface ApprovalActionDialogProps {
-  approval: {
-    id: string
-    full_name: string
-    email: string
-  }
+  approval: ApprovalRequest
   action: "reject"
   open: boolean
   onClose: () => void
@@ -57,7 +54,7 @@ export function ApprovalActionDialog({
         <DialogHeader>
           <DialogTitle>회원가입 거절</DialogTitle>
           <DialogDescription>
-            {approval.full_name} ({approval.email})의 가입 신청을 거절합니다
+            {approval.user.fullName ?? "이름 정보 없음"} ({approval.user.email ?? "이메일 정보 없음"})의 가입 신청을 거절합니다
           </DialogDescription>
         </DialogHeader>
         
@@ -87,4 +84,3 @@ export function ApprovalActionDialog({
     </Dialog>
   )
 }
-

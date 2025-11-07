@@ -3,10 +3,7 @@ import { NextRequest } from 'next/server';
 import { getAuthContext, requireManagerOrAdmin } from '@/lib/api/auth';
 import { ApiError, isApiError } from '@/lib/api/errors';
 import { failure, success } from '@/lib/api/responses';
-import {
-  createPerson,
-  listPeopleWithPermissions,
-} from '@/lib/services/people';
+import { createPerson, listPeopleWithPermissions } from '@/lib/services/people';
 import {
   personCreateSchema,
   personListQuerySchema,
@@ -27,11 +24,13 @@ export async function GET(request: NextRequest) {
       throw new ApiError(400, 'Invalid query parameters', parsed.error.flatten());
     }
 
-    const people = await listPeopleWithPermissions(supabase, {
+    const peopleWithPermissions = await listPeopleWithPermissions(supabase, {
       role: parsed.data.role,
       active: parsed.data.active,
       search: parsed.data.search,
     });
+
+    const people = peopleWithPermissions.map(({ permissions, ...rest }) => rest);
 
     return success({ data: people });
   } catch (error) {
@@ -56,16 +55,19 @@ export async function POST(request: NextRequest) {
       throw new ApiError(400, 'Invalid payload', parsed.error.flatten());
     }
 
-    const { skillStacks, contractType, ...rest } = parsed.data;
+    const { name, email, role, contractType, annualSalary, skillStacks, active } = parsed.data;
 
-    const person = await createPerson(supabase, {
-      name: rest.name,
-      role: rest.role,
+    const personWithPermissions = await createPerson(supabase, {
+      name,
+      role,
+      email,
       contract_type: contractType,
-      annual_salary: parsed.data.annualSalary,
+      annual_salary: annualSalary,
       skill_stacks: skillStacks ?? [],
-      active: parsed.data.active ?? true,
+      active: active ?? true,
     });
+
+    const { permissions, ...person } = personWithPermissions;
 
     return success(person, { status: 201 });
   } catch (error) {
@@ -77,4 +79,3 @@ export async function POST(request: NextRequest) {
     return failure(500, 'Unexpected error');
   }
 }
-

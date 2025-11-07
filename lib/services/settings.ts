@@ -25,7 +25,13 @@ const ensureSettingsRow = async (client: DbClient) => {
 
   const { data: inserted, error: insertError } = await client
     .from('settings')
-    .insert({})
+    .insert({
+      project_types: [],
+      dev_modes: [],
+      tags: [],
+      work_hours_per_day: 8,
+      work_days_this_month: [],
+    })
     .select('*')
     .single();
 
@@ -49,6 +55,8 @@ export const updateSettings = async (client: DbClient, payload: Partial<Settings
       project_types: payload.project_types ?? current.project_types,
       dev_modes: payload.dev_modes ?? current.dev_modes,
       tags: payload.tags ?? current.tags,
+      work_hours_per_day: payload.work_hours_per_day ?? current.work_hours_per_day,
+      work_days_this_month: payload.work_days_this_month ?? current.work_days_this_month,
     })
     .eq('id', current.id)
     .select('*')
@@ -60,4 +68,3 @@ export const updateSettings = async (client: DbClient, payload: Partial<Settings
 
   return data;
 };
-

@@ -1,27 +1,107 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Plus, X } from "lucide-react"
-import { useStore } from "@/lib/hooks/use-store"
 import { useToast } from "@/hooks/use-toast"
 import { WorkDayCalendar } from "@/components/settings/work-day-calendar"
+import { useSettingsQuery, useUpdateSettingsMutation } from "@/lib/hooks/use-settings"
+import type { Settings } from "@/lib/types"
+import type { SettingsUpdateInput } from "@/lib/validation/settings"
+
+type SuccessMessage = {
+  title: string
+  description?: string
+}
+
+const mergeSettings = (current: Settings, updates: Partial<SettingsUpdateInput>): Settings => {
+  const next = { ...current }
+
+  if (updates.projectTypes !== undefined) {
+    next.projectTypes = updates.projectTypes
+  }
+  if (updates.devModes !== undefined) {
+    next.devModes = updates.devModes
+  }
+  if (updates.tags !== undefined) {
+    next.tags = updates.tags
+  }
+  if (updates.workHoursPerDay !== undefined) {
+    next.workHoursPerDay = updates.workHoursPerDay
+  }
+  if (updates.workDaysThisMonth !== undefined) {
+    next.workDaysThisMonth = updates.workDaysThisMonth
+  }
+
+  return next
+}
 
 export default function SettingsPage() {
-  const { settings, store } = useStore()
   const { toast } = useToast()
+  const { data: fetchedSettings, isLoading, isError, error } = useSettingsQuery()
+  const updateMutation = useUpdateSettingsMutation()
 
+  const [localSettings, setLocalSettings] = useState<Settings | null>(null)
   const [newProjectType, setNewProjectType] = useState("")
   const [newDevMode, setNewDevMode] = useState("")
   const [newTag, setNewTag] = useState("")
 
-  const handleAddProjectType = () => {
-    if (!newProjectType.trim()) return
-    if (settings.projectTypes.includes(newProjectType.trim())) {
+  useEffect(() => {
+    if (fetchedSettings) {
+      setLocalSettings(fetchedSettings)
+    }
+  }, [fetchedSettings])
+
+  const isSaving = updateMutation.isPending
+  const loadErrorMessage = useMemo(() => {
+    if (error instanceof Error) {
+      return error.message
+    }
+    if (typeof error === "string") {
+      return error
+    }
+    return "Failed to load settings."
+  }, [error])
+
+  const applyUpdate = async (updates: Partial<SettingsUpdateInput>, successMessage?: SuccessMessage) => {
+    if (!localSettings) return false
+
+    const previous = localSettings
+    const optimistic = mergeSettings(previous, updates)
+    setLocalSettings(optimistic)
+
+    try {
+      const updated = await updateMutation.mutateAsync(updates)
+      setLocalSettings(updated)
+
+      if (successMessage) {
+        toast({
+          title: successMessage.title,
+          description: successMessage.description,
+        })
+      }
+
+      return true
+    } catch (err) {
+      setLocalSettings(previous)
+      toast({
+        title: "Update Failed",
+        description: err instanceof Error ? err.message : "설정을 저장하는 중 문제가 발생했습니다.",
+        variant: "destructive",
+      })
+      return false
+    }
+  }
+
+  const handleAddProjectType = async () => {
+    if (!localSettings || isSaving) return
+    const trimmed = newProjectType.trim()
+    if (!trimmed) return
+    if (localSettings.projectTypes.includes(trimmed)) {
       toast({
         title: "Duplicate Item",
         description: "This project type already exists.",
@@ -29,30 +109,37 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ projectTypes: [...settings.projectTypes, newProjectType.trim()] }, "user")
-    setNewProjectType("")
-    toast({
-      title: "Added Successfully",
-      description: "Project type has been added.",
-    })
-  }
 
-  const handleRemoveProjectType = (type: string) => {
-    store.updateSettings(
+    const success = await applyUpdate(
+      { projectTypes: [...localSettings.projectTypes, trimmed] },
       {
-        projectTypes: settings.projectTypes.filter((t) => t !== type),
+        title: "Added Successfully",
+        description: "Project type has been added.",
       },
-      "user",
     )
-    toast({
-      title: "Deleted Successfully",
-      description: "Project type has been deleted.",
-    })
+
+    if (success) {
+      setNewProjectType("")
+    }
   }
 
-  const handleAddDevMode = () => {
-    if (!newDevMode.trim()) return
-    if (settings.devModes.includes(newDevMode.trim())) {
+  const handleRemoveProjectType = async (type: string) => {
+    if (!localSettings || isSaving) return
+
+    await applyUpdate(
+      { projectTypes: localSettings.projectTypes.filter((t) => t !== type) },
+      {
+        title: "Deleted Successfully",
+        description: "Project type has been deleted.",
+      },
+    )
+  }
+
+  const handleAddDevMode = async () => {
+    if (!localSettings || isSaving) return
+    const trimmed = newDevMode.trim()
+    if (!trimmed) return
+    if (localSettings.devModes.includes(trimmed)) {
       toast({
         title: "Duplicate Item",
         description: "This development mode already exists.",
@@ -60,30 +147,37 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ devModes: [...settings.devModes, newDevMode.trim()] }, "user")
-    setNewDevMode("")
-    toast({
-      title: "Added Successfully",
-      description: "Development mode has been added.",
-    })
-  }
 
-  const handleRemoveDevMode = (mode: string) => {
-    store.updateSettings(
+    const success = await applyUpdate(
+      { devModes: [...localSettings.devModes, trimmed] },
       {
-        devModes: settings.devModes.filter((m) => m !== mode),
+        title: "Added Successfully",
+        description: "Development mode has been added.",
       },
-      "user",
     )
-    toast({
-      title: "Deleted Successfully",
-      description: "Development mode has been deleted.",
-    })
+
+    if (success) {
+      setNewDevMode("")
+    }
   }
 
-  const handleAddTag = () => {
-    if (!newTag.trim()) return
-    if (settings.tags.includes(newTag.trim())) {
+  const handleRemoveDevMode = async (mode: string) => {
+    if (!localSettings || isSaving) return
+
+    await applyUpdate(
+      { devModes: localSettings.devModes.filter((m) => m !== mode) },
+      {
+        title: "Deleted Successfully",
+        description: "Development mode has been deleted.",
+      },
+    )
+  }
+
+  const handleAddTag = async () => {
+    if (!localSettings || isSaving) return
+    const trimmed = newTag.trim()
+    if (!trimmed) return
+    if (localSettings.tags.includes(trimmed)) {
       toast({
         title: "Duplicate Item",
         description: "This tag already exists.",
@@ -91,45 +185,85 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ tags: [...settings.tags, newTag.trim()] }, "user")
-    setNewTag("")
-    toast({
-      title: "Added Successfully",
-      description: "Tag has been added.",
-    })
-  }
 
-  const handleRemoveTag = (tag: string) => {
-    store.updateSettings(
+    const success = await applyUpdate(
+      { tags: [...localSettings.tags, trimmed] },
       {
-        tags: settings.tags.filter((t) => t !== tag),
+        title: "Added Successfully",
+        description: "Tag has been added.",
       },
-      "user",
     )
-    toast({
-      title: "Deleted Successfully",
-      description: "Tag has been deleted.",
-    })
+
+    if (success) {
+      setNewTag("")
+    }
   }
 
-  const handleWorkHoursChange = (hours: number) => {
-    if (hours < 1 || hours > 24) {
+  const handleRemoveTag = async (tag: string) => {
+    if (!localSettings || isSaving) return
+
+    await applyUpdate(
+      { tags: localSettings.tags.filter((t) => t !== tag) },
+      {
+        title: "Deleted Successfully",
+        description: "Tag has been deleted.",
+      },
+    )
+  }
+
+  const handleWorkHoursChange = async (input: string) => {
+    if (!localSettings || isSaving) return
+
+    const parsed = Number(input)
+
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 1 || parsed > 24) {
       toast({
         title: "Invalid Input",
-        description: "Work hours must be between 1 and 24.",
+        description: "Work hours must be an integer between 1 and 24.",
         variant: "destructive",
       })
       return
     }
-    store.updateSettings({ workHoursPerDay: hours }, "user")
-    toast({
-      title: "Saved Successfully",
-      description: "Daily work hours have been updated.",
-    })
+
+    await applyUpdate(
+      { workHoursPerDay: parsed },
+      {
+        title: "Saved Successfully",
+        description: "Daily work hours have been updated.",
+      },
+    )
   }
 
   const handleWorkDaysChange = (days: string[]) => {
-    store.updateSettings({ workDaysThisMonth: days }, "user")
+    if (!localSettings || isSaving) return
+
+    void applyUpdate({ workDaysThisMonth: days })
+  }
+
+  if (isLoading && !localSettings) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Settings</h1>
+          <p className="text-sm text-muted-foreground mt-1">Loading settings…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Settings</h1>
+          <p className="text-sm text-destructive mt-1">{loadErrorMessage}</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!localSettings) {
+    return null
   }
 
   return (
@@ -153,8 +287,8 @@ export default function SettingsPage() {
                 type="number"
                 min="1"
                 max="24"
-                value={settings.workHoursPerDay}
-                onChange={(e) => handleWorkHoursChange(Number(e.target.value))}
+                value={localSettings.workHoursPerDay}
+                onChange={(e) => handleWorkHoursChange(e.target.value)}
                 className="w-32"
               />
               <span className="text-sm text-muted-foreground">hours</span>
@@ -163,7 +297,10 @@ export default function SettingsPage() {
 
           <div className="space-y-2">
             <Label>Workdays This Month</Label>
-            <WorkDayCalendar selectedDays={settings.workDaysThisMonth} onDaysChange={handleWorkDaysChange} />
+            <WorkDayCalendar
+              selectedDays={localSettings.workDaysThisMonth}
+              onDaysChange={handleWorkDaysChange}
+            />
           </div>
         </CardContent>
       </Card>
@@ -179,22 +316,24 @@ export default function SettingsPage() {
               placeholder="New project type..."
               value={newProjectType}
               onChange={(e) => setNewProjectType(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddProjectType()}
+              onKeyDown={(e) => e.key === "Enter" && void handleAddProjectType()}
+              disabled={isSaving}
             />
-            <Button onClick={handleAddProjectType} className="gap-2">
+            <Button onClick={handleAddProjectType} className="gap-2" disabled={isSaving}>
               <Plus className="h-4 w-4" />
               Add
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {settings.projectTypes.map((type) => (
+            {localSettings.projectTypes.map((type) => (
               <Badge key={type} variant="secondary" className="gap-2 pr-1">
                 {type}
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleRemoveProjectType(type)}
+                  onClick={() => void handleRemoveProjectType(type)}
                   className="h-4 w-4 p-0 hover:bg-transparent"
+                  disabled={isSaving}
                 >
                   <X className="h-3 w-3" />
                 </Button>
@@ -215,22 +354,24 @@ export default function SettingsPage() {
               placeholder="New development mode..."
               value={newDevMode}
               onChange={(e) => setNewDevMode(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddDevMode()}
+              onKeyDown={(e) => e.key === "Enter" && void handleAddDevMode()}
+              disabled={isSaving}
             />
-            <Button onClick={handleAddDevMode} className="gap-2">
+            <Button onClick={handleAddDevMode} className="gap-2" disabled={isSaving}>
               <Plus className="h-4 w-4" />
               Add
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {settings.devModes.map((mode) => (
+            {localSettings.devModes.map((mode) => (
               <Badge key={mode} variant="secondary" className="gap-2 pr-1">
                 {mode}
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleRemoveDevMode(mode)}
+                  onClick={() => void handleRemoveDevMode(mode)}
                   className="h-4 w-4 p-0 hover:bg-transparent"
+                  disabled={isSaving}
                 >
                   <X className="h-3 w-3" />
                 </Button>
@@ -251,25 +392,27 @@ export default function SettingsPage() {
               placeholder="New tag..."
               value={newTag}
               onChange={(e) => setNewTag(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
+              onKeyDown={(e) => e.key === "Enter" && void handleAddTag()}
+              disabled={isSaving}
             />
-            <Button onClick={handleAddTag} className="gap-2">
+            <Button onClick={handleAddTag} className="gap-2" disabled={isSaving}>
               <Plus className="h-4 w-4" />
               Add
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {settings.tags.length === 0 ? (
+            {localSettings.tags.length === 0 ? (
               <p className="text-sm text-muted-foreground">No tags available.</p>
             ) : (
-              settings.tags.map((tag) => (
+              localSettings.tags.map((tag) => (
                 <Badge key={tag} variant="secondary" className="gap-2 pr-1">
                   {tag}
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleRemoveTag(tag)}
+                    onClick={() => void handleRemoveTag(tag)}
                     className="h-4 w-4 p-0 hover:bg-transparent"
+                    disabled={isSaving}
                   >
                     <X className="h-3 w-3" />
                   </Button>

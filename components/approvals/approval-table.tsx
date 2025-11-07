@@ -5,24 +5,44 @@ import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { ApprovalActionDialog } from "./approval-action-dialog"
-import { LinkPersonDialog } from "./link-person-dialog"
-import { useApprovals } from "@/lib/hooks/use-approvals"
-import type { Approval } from "@/lib/api-client/approvals"
+import { PersonFormDialog } from "@/components/people/person-form-dialog"
+import { useApprovals, useApproveSignup } from "@/lib/hooks/use-approvals"
+import { peopleApi } from "@/lib/api-client/people"
+import type { ApprovalRequest, Person, SignupMatchType } from "@/lib/types"
+import type { PersonPermissionsInput } from "@/lib/validation/people"
 
 type ActionType = "approve" | "reject" | null
 
+const toApiPermissions = (permissions?: Person["permissions"]): PersonPermissionsInput => ({
+  personalWorkAccess: permissions?.viewAllPersonalWork ?? false,
+  projectMenuAccess: permissions?.accessProjectManagement ?? false,
+  projectCostAccess: permissions?.viewProjectCosts ?? false,
+  clientMenuAccess: permissions?.accessCompanyManagement ?? false,
+  workforceMenuAccess: permissions?.accessPeopleManagement ?? false,
+  managerDashboardAccess: permissions?.accessAdminDashboard ?? false,
+  settingsMenuAccess: permissions?.accessSettings ?? false,
+})
+
+const MATCH_TYPE_LABELS: Record<SignupMatchType, string> = {
+  exact_primary: "이메일 완전 일치",
+  exact_secondary: "보조 이메일 일치",
+  partial: "부분 일치",
+  no_match: "일치 없음",
+}
+
 export function ApprovalTable() {
   const { data: approvals = [], isLoading, error } = useApprovals()
-  const [selectedApproval, setSelectedApproval] = useState<Approval | null>(null)
+  const { mutateAsync: approveSignup } = useApproveSignup()
+  const [selectedApproval, setSelectedApproval] = useState<ApprovalRequest | null>(null)
   const [actionType, setActionType] = useState<ActionType>(null)
-  const [showLinkDialog, setShowLinkDialog] = useState(false)
+  const [showPersonDialog, setShowPersonDialog] = useState(false)
 
-  const handleApprove = (approval: Approval) => {
+  const handleApprove = (approval: ApprovalRequest) => {
     setSelectedApproval(approval)
-    setShowLinkDialog(true)
+    setShowPersonDialog(true)
   }
 
-  const handleReject = (approval: Approval) => {
+  const handleReject = (approval: ApprovalRequest) => {
     setSelectedApproval(approval)
     setActionType("reject")
   }
@@ -30,7 +50,41 @@ export function ApprovalTable() {
   const closeDialogs = () => {
     setSelectedApproval(null)
     setActionType(null)
-    setShowLinkDialog(false)
+    setShowPersonDialog(false)
+  }
+
+  const handlePersonSubmit = async (personInput: Omit<Person, "id" | "createdAt" | "updatedAt">) => {
+    if (!selectedApproval) {
+      throw new Error("선택된 승인 요청이 없습니다.")
+    }
+
+    const { permissions, ...personPayload } = personInput
+
+    const createdPerson = await peopleApi.create({
+      name: personPayload.name,
+      email: personPayload.email,
+      role: personPayload.role,
+      contractType: personPayload.contractType,
+      annualSalary: personPayload.annualSalary,
+      skillStacks: personPayload.skillStacks ?? [],
+      active: personPayload.active,
+    })
+
+    if (!createdPerson?.id) {
+      throw new Error("신규 인력 ID를 확인할 수 없습니다. 다시 시도해주세요.")
+    }
+
+    await peopleApi.createPermissions(createdPerson.id, toApiPermissions(permissions))
+
+    await approveSignup({
+      approvalId: selectedApproval.id,
+      input: {
+        linkedPersonId: createdPerson.id,
+        createNewPerson: false,
+      },
+    })
+
+    closeDialogs()
   }
 
   if (isLoading) {
@@ -42,15 +96,9 @@ export function ApprovalTable() {
   }
 
   if (error) {
-    console.error('Approvals loading error:', error);
     return (
-      <div className="text-center py-12">
-        <div className="text-red-600 font-semibold mb-2">
-          데이터 로드 중 오류가 발생했습니다
-        </div>
-        <div className="text-sm text-gray-600">
-          {error instanceof Error ? error.message : '알 수 없는 오류'}
-        </div>
+      <div className="text-center py-12 text-red-600">
+        데이터 로드 중 오류가 발생했습니다
       </div>
     )
   }
@@ -63,8 +111,7 @@ export function ApprovalTable() {
             <TableRow>
               <TableHead>이름</TableHead>
               <TableHead>이메일</TableHead>
-              <TableHead>직무</TableHead>
-              <TableHead>기술 스택</TableHead>
+              <TableHead>후보 인력</TableHead>
               <TableHead>신청일</TableHead>
               <TableHead className="text-right">작업</TableHead>
             </TableRow>
@@ -79,21 +126,38 @@ export function ApprovalTable() {
             ) : (
               approvals.map((approval) => (
                 <TableRow key={approval.id}>
-                  <TableCell className="font-medium">{approval.full_name}</TableCell>
-                  <TableCell>{approval.email}</TableCell>
                   <TableCell>
-                    <Badge variant="outline">{approval.role}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {approval.skill_stacks.map((skill) => (
-                        <Badge key={skill} variant="secondary" className="text-xs">
-                          {skill}
-                        </Badge>
-                      ))}
+                    <div className="font-medium">{approval.user.fullName ?? "이름 정보 없음"}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary" className="text-xs uppercase">
+                        {approval.user.role}
+                      </Badge>
+                      {approval.user.phone && (
+                        <span className="text-xs text-muted-foreground">{approval.user.phone}</span>
+                      )}
                     </div>
                   </TableCell>
-                  <TableCell>{new Date(approval.created_at).toLocaleDateString("ko-KR")}</TableCell>
+                  <TableCell>{approval.user.email ?? "이메일 정보 없음"}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {MATCH_TYPE_LABELS[approval.matchType]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {approval.candidatePeople.length > 0 ? (
+                      <div className="space-y-1">
+                        {approval.candidatePeople.map((person) => (
+                          <div key={person.id} className="text-xs text-muted-foreground">
+                            {person.name ?? "이름 없음"}
+                            {person.role ? ` (${person.role})` : ""}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">후보 없음</span>
+                    )}
+                  </TableCell>
+                  <TableCell>{new Date(approval.createdAt).toLocaleDateString("ko-KR")}</TableCell>
                   <TableCell className="text-right space-x-2">
                     <Button
                       size="sm"
@@ -117,11 +181,22 @@ export function ApprovalTable() {
         </Table>
       </div>
 
-      {selectedApproval && showLinkDialog && (
-        <LinkPersonDialog
-          approval={selectedApproval}
-          open={showLinkDialog}
-          onClose={closeDialogs}
+      {selectedApproval && showPersonDialog && (
+        <PersonFormDialog
+          open={showPersonDialog}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) {
+              closeDialogs()
+            } else {
+              setShowPersonDialog(true)
+            }
+          }}
+          onSubmit={handlePersonSubmit}
+          defaultValues={{
+            name: selectedApproval.user.fullName ?? "",
+            email: selectedApproval.user.email ?? "",
+          }}
+          emailReadOnly={Boolean(selectedApproval.user.email)}
         />
       )}
 
@@ -136,4 +211,3 @@ export function ApprovalTable() {
     </>
   )
 }
-

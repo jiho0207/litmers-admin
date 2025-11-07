@@ -132,29 +132,30 @@ export const openApiSpec: OpenAPIV3.Document = {
         properties: {
           id: { type: 'string', format: 'uuid' },
           name: { type: 'string' },
+          email: { type: 'string', format: 'email' },
           role: {
             type: 'string',
             enum: ['PM', 'Designer', 'Dev', 'No-code', 'QA', 'Sales'],
+            nullable: true 
           },
           contract_type: {
             type: 'string',
             enum: ['정규직', '계약직', '프리랜서'],
+            nullable: true 
           },
-          annual_salary: { type: 'number', nullable: true },
-          skill_stacks: { type: 'array', items: { type: 'string' } },
+          annual_salary: { type: 'number' , nullable: true },
+          skill_stacks: { type: 'array', items: { type: 'string' }, nullable: true },
           active: { type: 'boolean' },
           created_at: { type: 'string', format: 'date-time' },
           updated_at: { type: 'string', format: 'date-time' },
-          permissions: {
-            $ref: '#/components/schemas/PersonPermissions',
-          },
         },
-        required: ['id', 'name', 'role', 'contract_type', 'active', 'created_at', 'updated_at'],
+        required: ['id', 'name', 'email', 'role', 'contract_type', 'active', 'created_at', 'updated_at'],
       },
       PersonCreateInput: {
         type: 'object',
         properties: {
           name: { type: 'string' },
+          email: { type: 'string', format: 'email' },
           role: {
             type: 'string',
             enum: ['PM', 'Designer', 'Dev', 'No-code', 'QA', 'Sales'],
@@ -167,12 +168,13 @@ export const openApiSpec: OpenAPIV3.Document = {
           skillStacks: { type: 'array', items: { type: 'string' } },
           active: { type: 'boolean' },
         },
-        required: ['name', 'role', 'contractType'],
+        required: ['name', 'email', 'role', 'contractType'],
       },
       PersonUpdateInput: {
         type: 'object',
         properties: {
           name: { type: 'string' },
+          email: { type: 'string', format: 'email' },
           role: {
             type: 'string',
             enum: ['PM', 'Designer', 'Dev', 'No-code', 'QA', 'Sales'],
@@ -361,10 +363,23 @@ export const openApiSpec: OpenAPIV3.Document = {
           project_types: { type: 'array', items: { type: 'string' } },
           dev_modes: { type: 'array', items: { type: 'string' } },
           tags: { type: 'array', items: { type: 'string' }, nullable: true },
+          work_hours_per_day: { type: 'integer', minimum: 0 },
+          work_days_this_month: {
+            type: 'array',
+            items: { type: 'string', format: 'date' },
+          },
           created_at: { type: 'string', format: 'date-time' },
           updated_at: { type: 'string', format: 'date-time' },
         },
-        required: ['id', 'project_types', 'dev_modes', 'created_at', 'updated_at'],
+        required: [
+          'id',
+          'project_types',
+          'dev_modes',
+          'work_hours_per_day',
+          'work_days_this_month',
+          'created_at',
+          'updated_at',
+        ],
       },
       SettingsUpdateInput: {
         type: 'object',
@@ -372,6 +387,11 @@ export const openApiSpec: OpenAPIV3.Document = {
           projectTypes: { type: 'array', items: { type: 'string' } },
           devModes: { type: 'array', items: { type: 'string' } },
           tags: { type: 'array', items: { type: 'string' } },
+          workHoursPerDay: { type: 'integer', minimum: 0 },
+          workDaysThisMonth: {
+            type: 'array',
+            items: { type: 'string', format: 'date' },
+          },
         },
         additionalProperties: false,
       },
@@ -991,6 +1011,44 @@ export const openApiSpec: OpenAPIV3.Document = {
           schema: { type: 'string', format: 'uuid' },
         },
       ],
+      post: {
+        summary: '인력 권한 초기 생성',
+        tags: ['People'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/PersonPermissions' },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: '생성된 권한',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    data: {
+                      type: 'object',
+                      properties: {
+                        permissions: {
+                          $ref: '#/components/schemas/PersonPermissions',
+                        },
+                      },
+                      required: ['permissions'],
+                    },
+                  },
+                  required: ['data'],
+                },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          404: { $ref: '#/components/responses/NotFound' },
+        },
+      },
       put: {
         summary: '인력 권한 토글 업데이트',
         tags: ['People'],
@@ -1640,4 +1698,3 @@ export const openApiSpec: OpenAPIV3.Document = {
     },
   },
 };
-
