@@ -7,13 +7,23 @@ import { ContractFilters } from "@/components/contracts/contract-filters"
 import { ContractsTable } from "@/components/contracts/contracts-table"
 import { ContractDetailView } from "@/components/contracts/contract-detail-view"
 import { ContractFormDialog } from "@/components/contracts/contract-form-dialog"
+import { useContractsQuery, useCreateContract, useUpdateContract } from "@/lib/hooks/api/use-contracts"
+import { useCompanies } from "@/lib/hooks/api/use-companies"
+import { usePeopleQuery } from "@/lib/hooks/api/use-people"
+import { useSettings } from "@/lib/hooks/api/use-settings"
 import { useStore } from "@/lib/hooks/use-store"
 import { getContractStatus } from "@/lib/utils/contract-status"
 import type { Contract } from "@/lib/types"
 import { useToast } from "@/hooks/use-toast"
 
 export default function ContractsPage() {
-  const { contracts, companies, people, auditLogs, store, settings } = useStore()
+  const { data: contracts = [], isLoading: contractsLoading } = useContractsQuery()
+  const { companies } = useCompanies()
+  const { data: people = [] } = usePeopleQuery()
+  const { settings } = useSettings()
+  const { auditLogs } = useStore() // TODO: Create useAuditLogsQuery hook
+  const createContract = useCreateContract()
+  const updateContract = useUpdateContract()
   const { toast } = useToast()
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -70,26 +80,55 @@ export default function ContractsPage() {
     setSelectedContract(contract)
   }
 
-  const handleUpdate = (contractId: string, updates: Partial<Contract>) => {
-    store.updateContract(contractId, updates, "user")
-    if (selectedContract?.id === contractId) {
-      const updated = contracts.find((c) => c.id === contractId)
-      if (updated) setSelectedContract(updated)
+  const handleUpdate = async (contractId: string, updates: Partial<Contract>) => {
+    try {
+      await updateContract.mutateAsync({ id: contractId, updates })
+      if (selectedContract?.id === contractId) {
+        const updated = contracts.find((c) => c.id === contractId)
+        if (updated) setSelectedContract(updated)
+      }
+      toast({
+        title: "Update Complete",
+        description: "Contract information has been updated.",
+      })
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: error instanceof Error ? error.message : "Failed to update contract.",
+        variant: "destructive",
+      })
     }
   }
 
-  const handleCreate = (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
-    const newContract: Contract = {
-      ...contractData,
-      id: `contract-${Date.now()}`,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+  const handleCreate = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
+    try {
+      const newContract: Contract = {
+        ...contractData,
+        id: crypto.randomUUID(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+      await createContract.mutateAsync(newContract)
+      toast({
+        title: "Registration Complete",
+        description: "New contract has been registered.",
+      })
+      setDialogOpen(false)
+    } catch (error) {
+      toast({
+        title: "Registration Failed",
+        description: error instanceof Error ? error.message : "Failed to register contract.",
+        variant: "destructive",
+      })
     }
-    store.addContract(newContract, "user")
-    toast({
-      title: "Registration Complete",
-      description: "New contract has been registered.",
-    })
+  }
+
+  if (contractsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <p className="text-muted-foreground">Loading contracts...</p>
+      </div>
+    )
   }
 
   if (selectedContract) {

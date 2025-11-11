@@ -7,20 +7,20 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Plus, X } from "lucide-react"
-import { useStore } from "@/lib/hooks/use-store"
+import { useSettings } from "@/lib/hooks/api/use-settings"
 import { useToast } from "@/hooks/use-toast"
 import { WorkDayCalendar } from "@/components/settings/work-day-calendar"
 
 export default function SettingsPage() {
-  const { settings, store } = useStore()
+  const { settings, updateSettings, isUpdating } = useSettings()
   const { toast } = useToast()
 
   const [newProjectType, setNewProjectType] = useState("")
   const [newDevMode, setNewDevMode] = useState("")
   const [newTag, setNewTag] = useState("")
 
-  const handleAddProjectType = () => {
-    if (!newProjectType.trim()) return
+  const handleAddProjectType = async () => {
+    if (!newProjectType.trim() || !settings) return
     if (settings.projectTypes.includes(newProjectType.trim())) {
       toast({
         title: "Duplicate Item",
@@ -29,29 +29,43 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ projectTypes: [...settings.projectTypes, newProjectType.trim()] }, "user")
-    setNewProjectType("")
-    toast({
-      title: "Added Successfully",
-      description: "Project type has been added.",
-    })
+    try {
+      await updateSettings({ projectTypes: [...settings.projectTypes, newProjectType.trim()] })
+      setNewProjectType("")
+      toast({
+        title: "Added Successfully",
+        description: "Project type has been added.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add project type.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleRemoveProjectType = (type: string) => {
-    store.updateSettings(
-      {
+  const handleRemoveProjectType = async (type: string) => {
+    if (!settings) return
+    try {
+      await updateSettings({
         projectTypes: settings.projectTypes.filter((t) => t !== type),
-      },
-      "user",
-    )
-    toast({
-      title: "Deleted Successfully",
-      description: "Project type has been deleted.",
-    })
+      })
+      toast({
+        title: "Deleted Successfully",
+        description: "Project type has been deleted.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete project type.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleAddDevMode = () => {
-    if (!newDevMode.trim()) return
+  const handleAddDevMode = async () => {
+    if (!newDevMode.trim() || !settings) return
     if (settings.devModes.includes(newDevMode.trim())) {
       toast({
         title: "Duplicate Item",
@@ -60,29 +74,43 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ devModes: [...settings.devModes, newDevMode.trim()] }, "user")
-    setNewDevMode("")
-    toast({
-      title: "Added Successfully",
-      description: "Development mode has been added.",
-    })
+    try {
+      await updateSettings({ devModes: [...settings.devModes, newDevMode.trim()] })
+      setNewDevMode("")
+      toast({
+        title: "Added Successfully",
+        description: "Development mode has been added.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add development mode.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleRemoveDevMode = (mode: string) => {
-    store.updateSettings(
-      {
+  const handleRemoveDevMode = async (mode: string) => {
+    if (!settings) return
+    try {
+      await updateSettings({
         devModes: settings.devModes.filter((m) => m !== mode),
-      },
-      "user",
-    )
-    toast({
-      title: "Deleted Successfully",
-      description: "Development mode has been deleted.",
-    })
+      })
+      toast({
+        title: "Deleted Successfully",
+        description: "Development mode has been deleted.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete development mode.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleAddTag = () => {
-    if (!newTag.trim()) return
+  const handleAddTag = async () => {
+    if (!newTag.trim() || !settings) return
     if (settings.tags.includes(newTag.trim())) {
       toast({
         title: "Duplicate Item",
@@ -91,28 +119,42 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ tags: [...settings.tags, newTag.trim()] }, "user")
-    setNewTag("")
-    toast({
-      title: "Added Successfully",
-      description: "Tag has been added.",
-    })
+    try {
+      await updateSettings({ tags: [...settings.tags, newTag.trim()] })
+      setNewTag("")
+      toast({
+        title: "Added Successfully",
+        description: "Tag has been added.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add tag.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleRemoveTag = (tag: string) => {
-    store.updateSettings(
-      {
+  const handleRemoveTag = async (tag: string) => {
+    if (!settings) return
+    try {
+      await updateSettings({
         tags: settings.tags.filter((t) => t !== tag),
-      },
-      "user",
-    )
-    toast({
-      title: "Deleted Successfully",
-      description: "Tag has been deleted.",
-    })
+      })
+      toast({
+        title: "Deleted Successfully",
+        description: "Tag has been deleted.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete tag.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleWorkHoursChange = (hours: number) => {
+  const handleWorkHoursChange = async (hours: number) => {
     if (hours < 1 || hours > 24) {
       toast({
         title: "Invalid Input",
@@ -121,15 +163,42 @@ export default function SettingsPage() {
       })
       return
     }
-    store.updateSettings({ workHoursPerDay: hours }, "user")
-    toast({
-      title: "Saved Successfully",
-      description: "Daily work hours have been updated.",
-    })
+    try {
+      await updateSettings({ workHoursPerDay: hours })
+      toast({
+        title: "Saved Successfully",
+        description: "Daily work hours have been updated.",
+      })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update work hours.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleWorkDaysChange = (days: string[]) => {
-    store.updateSettings({ workDaysThisMonth: days }, "user")
+  const handleWorkDaysChange = async (days: string[]) => {
+    try {
+      await updateSettings({ workDaysThisMonth: days })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update work days.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  if (!settings) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Settings</h1>
+          <p className="text-sm text-muted-foreground mt-1">Loading...</p>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -156,6 +225,7 @@ export default function SettingsPage() {
                 value={settings.workHoursPerDay}
                 onChange={(e) => handleWorkHoursChange(Number(e.target.value))}
                 className="w-32"
+                disabled={isUpdating}
               />
               <span className="text-sm text-muted-foreground">hours</span>
             </div>
@@ -180,8 +250,9 @@ export default function SettingsPage() {
               value={newProjectType}
               onChange={(e) => setNewProjectType(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleAddProjectType()}
+              disabled={isUpdating}
             />
-            <Button onClick={handleAddProjectType} className="gap-2">
+            <Button onClick={handleAddProjectType} className="gap-2" disabled={isUpdating}>
               <Plus className="h-4 w-4" />
               Add
             </Button>
@@ -195,6 +266,7 @@ export default function SettingsPage() {
                   size="icon"
                   onClick={() => handleRemoveProjectType(type)}
                   className="h-4 w-4 p-0 hover:bg-transparent"
+                  disabled={isUpdating}
                 >
                   <X className="h-3 w-3" />
                 </Button>
@@ -216,8 +288,9 @@ export default function SettingsPage() {
               value={newDevMode}
               onChange={(e) => setNewDevMode(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleAddDevMode()}
+              disabled={isUpdating}
             />
-            <Button onClick={handleAddDevMode} className="gap-2">
+            <Button onClick={handleAddDevMode} className="gap-2" disabled={isUpdating}>
               <Plus className="h-4 w-4" />
               Add
             </Button>
@@ -231,6 +304,7 @@ export default function SettingsPage() {
                   size="icon"
                   onClick={() => handleRemoveDevMode(mode)}
                   className="h-4 w-4 p-0 hover:bg-transparent"
+                  disabled={isUpdating}
                 >
                   <X className="h-3 w-3" />
                 </Button>
@@ -252,8 +326,9 @@ export default function SettingsPage() {
               value={newTag}
               onChange={(e) => setNewTag(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
+              disabled={isUpdating}
             />
-            <Button onClick={handleAddTag} className="gap-2">
+            <Button onClick={handleAddTag} className="gap-2" disabled={isUpdating}>
               <Plus className="h-4 w-4" />
               Add
             </Button>
@@ -270,6 +345,7 @@ export default function SettingsPage() {
                     size="icon"
                     onClick={() => handleRemoveTag(tag)}
                     className="h-4 w-4 p-0 hover:bg-transparent"
+                    disabled={isUpdating}
                   >
                     <X className="h-3 w-3" />
                   </Button>

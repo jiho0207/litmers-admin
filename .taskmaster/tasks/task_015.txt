@@ -1,0 +1,18 @@
+# Task ID: 15
+# Title: Add advanced search and filtering capabilities
+# Status: pending
+# Dependencies: 7, 8, 9
+# Priority: low
+# Description: Implement comprehensive search across all entities using PostgreSQL full-text search
+# Details:
+1. Set up PostgreSQL full-text search indexes
+2. Create global search API endpoint
+3. Implement search UI with autocomplete using cmdk
+4. Add advanced filter builder
+5. Create saved search functionality
+6. Implement search analytics
+7. Add search result ranking optimization
+8. Create search API rate limiting
+
+# Test Strategy:
+Test search returns relevant results across all entities. Verify search performance with large datasets. Test saved searches persist correctly. Verify rate limiting prevents abuse.

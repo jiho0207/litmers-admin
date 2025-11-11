@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useState } from "react"
+import * as React from "react"
 import {
   Dialog,
   DialogContent,
@@ -105,6 +106,49 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
   const removeSkill = (skill: string) => {
     setSkills(skills.filter((s) => s !== skill))
   }
+
+  // Permission templates for common roles
+  const permissionTemplates: Record<Person["role"], Partial<typeof permissions>> = {
+    PM: {
+      accessProjectManagement: true,
+      viewProjectCosts: true,
+      accessCompanyManagement: true,
+    },
+    Designer: {
+      accessProjectManagement: true,
+    },
+    Dev: {
+      accessProjectManagement: true,
+    },
+    "No-code": {
+      accessProjectManagement: true,
+    },
+    QA: {
+      accessProjectManagement: true,
+    },
+    Sales: {
+      accessCompanyManagement: true,
+      accessProjectManagement: true,
+    },
+  }
+
+  // Apply permission template based on role
+  const applyRoleTemplate = (role: Person["role"]) => {
+    const template = permissionTemplates[role]
+    if (template) {
+      setPermissions((prev) => ({
+        ...prev,
+        ...template,
+      }))
+    }
+  }
+
+  // Watch for role changes and apply template
+  React.useEffect(() => {
+    if (formData.role) {
+      applyRoleTemplate(formData.role)
+    }
+  }, [formData.role])
 
   const toggleAllPermissions = (enabled: boolean) => {
     setPermissions({
@@ -269,9 +313,20 @@ export function PersonFormDialog({ open, onOpenChange, onSubmit }: PersonFormDia
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle>권한 설정</CardTitle>
-                  <CardDescription>사용자가 접근 가능한 메뉴와 기능을 설정합니다.</CardDescription>
+                  <CardDescription>
+                    사용자가 접근 가능한 메뉴와 기능을 설정합니다. 역할 선택 시 기본 권한이 자동으로 적용됩니다.
+                  </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => applyRoleTemplate(formData.role)}
+                    className="text-xs"
+                  >
+                    역할 템플릿 적용
+                  </Button>
                   <Label htmlFor="toggle-all" className="text-sm font-normal">
                     {allPermissionsEnabled ? "모두 비허용" : "모두 허용"}
                   </Label>

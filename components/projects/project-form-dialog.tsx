@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useToast } from "@/hooks/use-toast"
 import type { Contract, Milestone, Company } from "@/lib/types"
 import { Plus, Trash2 } from "lucide-react"
-import { CompanyFormDialog } from "@/components/companies/company-form-dialog"
+import { CompanyFormDialog, type CompanyFormValues } from "@/components/companies/company-form-dialog"
 
 interface ProjectFormDialogProps {
   open: boolean
@@ -67,8 +67,21 @@ export function ProjectFormDialog({
     }
   }, [companies, localCompanies.length])
 
-  const handleCompanyCreate = (companyData: Omit<Company, "id" | "createdAt" | "updatedAt">) => {
-    const newCompany = onAddCompany(companyData)
+  const handleCompanyCreate = (values: CompanyFormValues) => {
+    const companyPayload: Omit<Company, "id" | "createdAt" | "updatedAt"> = {
+      name: values.name,
+      businessRegistrationNumber: values.businessRegistrationNumber,
+      notes: values.notes,
+      contacts: values.contacts.map((contact, index) => ({
+        id: contact.id ?? crypto.randomUUID(),
+        name: contact.name,
+        phone: contact.phone,
+        email: contact.email,
+        isPrimary: contact.isPrimary ?? index === 0,
+      })),
+    }
+
+    const newCompany = onAddCompany(companyPayload)
     setLocalCompanies([...localCompanies, { id: newCompany.id, name: newCompany.name }])
     setFormData({ ...formData, companyId: newCompany.id })
     toast({
@@ -402,7 +415,12 @@ export function ProjectFormDialog({
         </DialogContent>
       </Dialog>
 
-      <CompanyFormDialog open={companyDialogOpen} onOpenChange={setCompanyDialogOpen} onSubmit={handleCompanyCreate} />
+      <CompanyFormDialog
+        open={companyDialogOpen}
+        onOpenChange={setCompanyDialogOpen}
+        onSubmit={handleCompanyCreate}
+        existingNames={localCompanies.map((company) => company.name)}
+      />
     </>
   )
 }

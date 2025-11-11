@@ -1,0 +1,16 @@
+# Task ID: 1
+# Title: Set up Supabase project and database schema
+# Status: pending
+# Dependencies: None
+# Priority: high
+# Description: Initialize Supabase project, configure environment variables, and create database tables according to the PRD requirements
+# Details:
+1. Create Supabase project if not exists
+2. Set up environment variables (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY)
+3. Create database schema with tables: companies, company_contacts, people, person_permissions, contracts, milestones, projects, work_items, approvals, audit_logs, settings, time_entries
+4. Set up Row Level Security (RLS) policies for each table
+5. Create indexes for performance optimization on frequently queried fields
+6. Test database connection using Supabase MCP already configured in .cursor/mcp.json
+
+# Test Strategy:
+Verify all tables are created correctly by running test queries through Supabase dashboard. Test RLS policies by attempting unauthorized access. Confirm indexes are properly created and improving query performance.

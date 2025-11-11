@@ -1,26 +1,27 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { dataStore } from "../store"
+import { getSupabaseStore } from "../store/supabase-store"
 
 export function useStore() {
   const [, setTick] = useState(0)
+  const store = getSupabaseStore()
 
   useEffect(() => {
-    const unsubscribe = dataStore.subscribe(() => {
+    const unsubscribe = store.subscribe(() => {
       setTick((t) => t + 1)
     })
     return unsubscribe
-  }, [])
+  }, [store])
 
   return {
-    companies: dataStore.companies,
-    people: dataStore.people,
-    contracts: dataStore.contracts,
-    projects: dataStore.projects,
-    auditLogs: dataStore.auditLogs,
-    settings: dataStore.settings,
-    timeEntries: dataStore.timeEntries,
-    store: dataStore,
+    companies: store.companies,
+    people: store.people,
+    contracts: store.contracts,
+    projects: store.projects,
+    auditLogs: store.auditLogs,
+    settings: store.settings,
+    timeEntries: store.timeEntries,
+    store,
   }
 }

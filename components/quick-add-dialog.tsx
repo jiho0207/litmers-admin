@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Building2, FolderPlus, ListTodo, DollarSign } from "lucide-react"
-import { CompanyFormDialog } from "@/components/companies/company-form-dialog"
+import { CompanyFormDialog, type CompanyFormValues } from "@/components/companies/company-form-dialog"
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog"
 import { WorkItemDialog } from "@/components/projects/work-item-dialog"
 import { PaymentDrawer } from "@/components/dashboard/payment-drawer"
@@ -48,12 +48,29 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
     return unsubscribe
   }, [])
 
-  const handleAddCompany = (company: Omit<Company, "id">) => {
-    dataStore.addCompany(company)
+  const handleAddCompany = (values: CompanyFormValues) => {
+    const newCompany: Company = {
+      id: crypto.randomUUID(),
+      name: values.name,
+      businessRegistrationNumber: values.businessRegistrationNumber,
+      notes: values.notes,
+      contacts: values.contacts.map((contact, index) => ({
+        id: contact.id ?? crypto.randomUUID(),
+        name: contact.name,
+        phone: contact.phone,
+        email: contact.email,
+        isPrimary: contact.isPrimary ?? index === 0,
+      })),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }
+
+    dataStore.addCompany(newCompany)
     toast({
       title: "Client Added",
       description: "New client has been added successfully.",
     })
+    return newCompany
   }
 
   const handleAddProject = (projectData: any) => {
@@ -194,7 +211,12 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
       </Dialog>
 
       {/* Individual Dialogs */}
-      <CompanyFormDialog open={companyDialogOpen} onOpenChange={setCompanyDialogOpen} onSubmit={handleAddCompany} />
+      <CompanyFormDialog
+        open={companyDialogOpen}
+        onOpenChange={setCompanyDialogOpen}
+        onSubmit={handleAddCompany}
+        existingNames={companies.map((company) => company.name)}
+      />
 
       <ProjectFormDialog
         open={projectDialogOpen}

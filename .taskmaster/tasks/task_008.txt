@@ -1,0 +1,18 @@
+# Task ID: 8
+# Title: Implement people management with approval integration
+# Status: pending
+# Dependencies: 6
+# Priority: medium
+# Description: Create people management system that only allows adding through approval process
+# Details:
+1. Remove direct person creation UI elements
+2. Create approval-based person creation flow
+3. Implement skill stack management with PostgreSQL arrays
+4. Add salary encryption using Supabase Vault
+5. Create person search with skill matching
+6. Implement active/inactive status management
+7. Add person history tracking
+8. Create bulk import via approval system
+
+# Test Strategy:
+Verify person creation only works through approval. Test skill stack filtering works correctly. Verify salary data is encrypted. Test permission updates reflect immediately in UI.

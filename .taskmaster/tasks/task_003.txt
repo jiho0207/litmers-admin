@@ -1,0 +1,18 @@
+# Task ID: 3
+# Title: Implement authentication flow with Supabase Auth
+# Status: pending
+# Dependencies: 2
+# Priority: high
+# Description: Create login, signup, and session management using Supabase Auth with email/password authentication
+# Details:
+1. Create app/auth/login/page.tsx with email/password form using React Hook Form and Zod validation
+2. Create app/auth/signup/page.tsx with registration form
+3. Implement auth context provider in lib/contexts/auth-context.tsx
+4. Add session management with JWT token refresh
+5. Create middleware.ts for protecting routes
+6. Implement logout functionality
+7. Add password reset flow
+8. Configure session timeout (24 hours as per PRD)
+
+# Test Strategy:
+Test complete authentication flow: signup, email verification, login, session persistence, and logout. Verify protected routes redirect to login when unauthenticated. Test session timeout and refresh token mechanisms.

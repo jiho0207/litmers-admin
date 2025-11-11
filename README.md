@@ -28,3 +28,10 @@ Continue building your app on:
 2. Deploy your chats from the v0 interface
 3. Changes are automatically pushed to this repository
 4. Vercel deploys the latest version from this repository
+
+## Supabase integration
+
+- Provide `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_PROJECT_ID` in your `.env*` files.
+- Use `lib/supabase/client.ts` for browser components (`getBrowserSupabaseClient`) and `lib/supabase/server.ts` (`createScopedServerClient`, `getServiceSupabaseClient`) within server actions or routes.
+- Protect routes with `withSupabaseAuth` / `enforceAuthenticatedRoute` from `lib/supabase/middleware.ts`.
+- Regenerate typed database definitions with `pnpm supabase:types` after authenticating the Supabase CLI (`supabase login`) and ensuring `SUPABASE_PROJECT_ID` is set. This command writes to `lib/supabase/types.gen.ts`.

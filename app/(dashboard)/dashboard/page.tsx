@@ -10,11 +10,13 @@ import { ResourceAllocationView } from "@/components/projects/resource-allocatio
 import { DashboardFilters } from "@/components/dashboard/dashboard-filters"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useStore } from "@/lib/hooks/use-store"
+import { useSettings } from "@/lib/hooks/api/use-settings"
 import { formatCurrency } from "@/lib/utils/format"
 import { seedData } from "@/lib/seed-data"
 
 export default function DashboardPage() {
-  const { projects, people, settings } = useStore()
+  const { projects, people } = useStore()
+  const { settings } = useSettings()
 
   const [dateRange, setDateRange] = useState({
     from: new Date(new Date().getFullYear(), new Date().getMonth(), 1),

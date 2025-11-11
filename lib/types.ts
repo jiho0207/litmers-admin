@@ -13,6 +13,8 @@ export interface Contact {
   name: string
   phone?: string
   email?: string
+  role?: string
+  notes?: string
   isPrimary: boolean
 }
 
@@ -20,8 +22,32 @@ export interface Company {
   id: string
   name: string
   businessRegistrationNumber?: string
+  address?: string
+  website?: string
   notes?: string
   contacts: Contact[]
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface Contract {
+  id: string
+  projectId: string
+  projectName: string
+  companyId: string
+  salesOwnerId: string
+  pmOwnerId?: string
+  contractType: ContractCategory
+  projectTypes: string[]
+  devModes: string[]
+  amount: number
+  depositDate?: Date
+  startDate?: Date
+  expectedEndDate?: Date
+  actualEndDate?: Date
+  status?: string
+  notes?: string
+  milestones: Milestone[]
   createdAt: Date
   updatedAt: Date
 }

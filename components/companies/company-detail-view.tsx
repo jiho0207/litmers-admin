@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
@@ -35,7 +35,7 @@ interface CompanyDetailViewProps {
     actor: string
     message: string
   }>
-  onUpdate: (companyId: string, updates: Partial<Company>) => void
+  onUpdate: (companyId: string, updates: Partial<Company>) => Promise<Company | void>
   onDelete: (companyId: string) => void
   onBack: () => void
 }
@@ -57,12 +57,16 @@ export function CompanyDetailView({
   const [isEditingCompany, setIsEditingCompany] = useState(false)
   const [editedCompany, setEditedCompany] = useState({
     name: initialCompany.name,
-    businessNumber: initialCompany.businessNumber || "",
+    businessRegistrationNumber: initialCompany.businessRegistrationNumber || "",
     address: initialCompany.address || "",
     website: initialCompany.website || "",
     notes: initialCompany.notes || "",
   })
-  const [newContact, setNewContact] = useState<Partial<Contact>>({})
+  const [newContact, setNewContact] = useState<Partial<Contact>>({
+    name: "",
+    role: "",
+    notes: "",
+  })
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [showProjectDialog, setShowProjectDialog] = useState(false)
   const [editingContactId, setEditingContactId] = useState<string | null>(null)
@@ -70,78 +74,127 @@ export function CompanyDetailView({
 
   const companyContracts = contracts.filter((c) => c.companyId === company.id)
 
-  const handleSaveCompanyInfo = () => {
-    onUpdate(company.id, {
-      name: editedCompany.name,
-      businessNumber: editedCompany.businessNumber || undefined,
-      address: editedCompany.address || undefined,
-      website: editedCompany.website || undefined,
-      notes: editedCompany.notes || undefined,
+  const applyUpdatedCompany = useCallback((next?: Company | void) => {
+    if (!next) return
+    setCompany(next)
+    setEditedCompany({
+      name: next.name,
+      businessRegistrationNumber: next.businessRegistrationNumber || "",
+      address: next.address || "",
+      website: next.website || "",
+      notes: next.notes || "",
     })
-    setIsEditingCompany(false)
-    toast({
-      title: "저장 완료",
-      description: "회사 정보가 업데이트되었습니다.",
-    })
+  }, [])
+
+  const handleSaveCompanyInfo = async () => {
+    try {
+      const updated = await onUpdate(company.id, {
+        name: editedCompany.name,
+        businessRegistrationNumber: editedCompany.businessRegistrationNumber || undefined,
+        address: editedCompany.address || undefined,
+        website: editedCompany.website || undefined,
+        notes: editedCompany.notes || undefined,
+      })
+      applyUpdatedCompany(updated)
+      setIsEditingCompany(false)
+      toast({
+        title: "저장 완료",
+        description: "회사 정보가 업데이트되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "업데이트 실패",
+        description: error instanceof Error ? error.message : "회사 정보를 업데이트하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleCancelEdit = () => {
     setEditedCompany({
-      name: initialCompany.name,
-      businessNumber: initialCompany.businessNumber || "",
-      address: initialCompany.address || "",
-      website: initialCompany.website || "",
-      notes: initialCompany.notes || "",
+      name: company.name,
+      businessRegistrationNumber: company.businessRegistrationNumber || "",
+      address: company.address || "",
+      website: company.website || "",
+      notes: company.notes || "",
     })
     setIsEditingCompany(false)
   }
 
-  const handleAddContact = () => {
-    if (!newContact.name || !newContact.role) {
+  const handleAddContact = async () => {
+    if (!newContact.name) {
       toast({
         title: "입력 오류",
-        description: "담당자 이름과 역할을 입력해주세요.",
+        description: "담당자 이름을 입력해주세요.",
         variant: "destructive",
       })
       return
     }
 
     const contact: Contact = {
-      id: `contact-${Date.now()}`,
+      id: crypto.randomUUID(),
       name: newContact.name,
-      role: newContact.role,
-      email: newContact.email || "",
-      phone: newContact.phone || "",
-      isPrimary: initialCompany.contacts.length === 0,
+      email: newContact.email || undefined,
+      phone: newContact.phone || undefined,
+      role: newContact.role || undefined,
+      notes: newContact.notes || undefined,
+      isPrimary: company.contacts.length === 0,
     }
 
-    onUpdate(initialCompany.id, { contacts: [...initialCompany.contacts, contact] })
-    setNewContact({})
-    toast({
-      title: "추가 완료",
-      description: "담당자가 추가되었습니다.",
-    })
+    try {
+      const updated = await onUpdate(company.id, { contacts: [...company.contacts, contact] })
+      applyUpdatedCompany(updated)
+      setNewContact({ name: "", role: "", notes: "" })
+      toast({
+        title: "추가 완료",
+        description: "담당자가 추가되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "추가 실패",
+        description: error instanceof Error ? error.message : "담당자를 추가하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleDeleteContact = (contactId: string) => {
-    const updatedContacts = initialCompany.contacts.filter((c) => c.id !== contactId)
-    onUpdate(initialCompany.id, { contacts: updatedContacts })
-    toast({
-      title: "삭제 완료",
-      description: "담당자가 삭제되었습니다.",
-    })
+  const handleDeleteContact = async (contactId: string) => {
+    const updatedContacts = company.contacts.filter((c) => c.id !== contactId)
+    try {
+      const updated = await onUpdate(company.id, { contacts: updatedContacts })
+      applyUpdatedCompany(updated)
+      toast({
+        title: "삭제 완료",
+        description: "담당자가 삭제되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "삭제 실패",
+        description: error instanceof Error ? error.message : "담당자를 삭제하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleTogglePrimary = (contactId: string) => {
-    const updatedContacts = initialCompany.contacts.map((c) => ({
+  const handleTogglePrimary = async (contactId: string) => {
+    const updatedContacts = company.contacts.map((c) => ({
       ...c,
       isPrimary: c.id === contactId,
     }))
-    onUpdate(initialCompany.id, { contacts: updatedContacts })
-    toast({
-      title: "변경 완료",
-      description: "주 담당자가 변경되었습니다.",
-    })
+    try {
+      const updated = await onUpdate(company.id, { contacts: updatedContacts })
+      applyUpdatedCompany(updated)
+      toast({
+        title: "변경 완료",
+        description: "주 담당자가 변경되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "변경 실패",
+        description: error instanceof Error ? error.message : "주 담당자를 변경하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleStartEditContact = (contact: Contact) => {
@@ -149,17 +202,26 @@ export function CompanyDetailView({
     setEditedContact({ ...contact })
   }
 
-  const handleSaveContact = () => {
+  const handleSaveContact = async () => {
     if (!editedContact) return
 
-    const updatedContacts = initialCompany.contacts.map((c) => (c.id === editedContact.id ? editedContact : c))
-    onUpdate(initialCompany.id, { contacts: updatedContacts })
-    setEditingContactId(null)
-    setEditedContact(null)
-    toast({
-      title: "저장 완료",
-      description: "담당자 정보가 업데이트되었습니다.",
-    })
+    const updatedContacts = company.contacts.map((c) => (c.id === editedContact.id ? editedContact : c))
+    try {
+      const updated = await onUpdate(company.id, { contacts: updatedContacts })
+      applyUpdatedCompany(updated)
+      setEditingContactId(null)
+      setEditedContact(null)
+      toast({
+        title: "저장 완료",
+        description: "담당자 정보가 업데이트되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "저장 실패",
+        description: error instanceof Error ? error.message : "담당자 정보를 저장하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleCancelEditContact = () => {
@@ -168,7 +230,7 @@ export function CompanyDetailView({
   }
 
   const handleDeleteCompany = () => {
-    onDelete(initialCompany.id)
+    onDelete(company.id)
     toast({
       title: "삭제 완료",
       description: "회사가 삭제되었습니다.",
@@ -176,7 +238,11 @@ export function CompanyDetailView({
     onBack()
   }
 
-  const companyLogs = auditLogs.filter((log) => log.message.includes(initialCompany.id))
+  const companyLogs = auditLogs.filter((log) => log.message.includes(company.id))
+
+  useEffect(() => {
+    applyUpdatedCompany(initialCompany)
+  }, [initialCompany, applyUpdatedCompany])
 
   useEffect(() => {
     const unsubscribe = dataStore.subscribe(() => {
@@ -265,12 +331,14 @@ export function CompanyDetailView({
                 <Label>사업자번호</Label>
                 {isEditingCompany ? (
                   <Input
-                    value={editedCompany.businessNumber}
-                    onChange={(e) => setEditedCompany({ ...editedCompany, businessNumber: e.target.value })}
+                    value={editedCompany.businessRegistrationNumber}
+                    onChange={(e) =>
+                      setEditedCompany({ ...editedCompany, businessRegistrationNumber: e.target.value })
+                    }
                     placeholder="000-00-00000"
                   />
                 ) : (
-                  <div className="text-sm">{company.businessNumber || "-"}</div>
+                  <div className="text-sm">{company.businessRegistrationNumber || "-"}</div>
                 )}
               </div>
 
@@ -363,12 +431,13 @@ export function CompanyDetailView({
                         onChange={(e) => setEditedContact({ ...editedContact, name: e.target.value })}
                       />
                       <Input
-                        placeholder="역할"
+                        placeholder="역할 (예: 매니저, 디렉터)"
                         value={editedContact.role || ""}
                         onChange={(e) => setEditedContact({ ...editedContact, role: e.target.value })}
                       />
                       <Input
                         placeholder="이메일"
+                        type="email"
                         value={editedContact.email || ""}
                         onChange={(e) => setEditedContact({ ...editedContact, email: e.target.value })}
                       />
@@ -376,6 +445,16 @@ export function CompanyDetailView({
                         placeholder="전화번호"
                         value={editedContact.phone || ""}
                         onChange={(e) => setEditedContact({ ...editedContact, phone: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>메모</Label>
+                      <Textarea
+                        placeholder="담당자에 대한 추가 정보나 메모를 입력하세요..."
+                        value={editedContact.notes || ""}
+                        onChange={(e) => setEditedContact({ ...editedContact, notes: e.target.value })}
+                        rows={4}
+                        className="resize-none"
                       />
                     </div>
                   </div>
@@ -417,9 +496,11 @@ export function CompanyDetailView({
                     </div>
 
                     <div className="grid gap-2 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">역할:</span> {contact.role || "-"}
-                      </div>
+                      {contact.role && (
+                        <div>
+                          <span className="text-muted-foreground">역할:</span> {contact.role}
+                        </div>
+                      )}
                       {contact.email && (
                         <div>
                           <span className="text-muted-foreground">이메일:</span> {contact.email}
@@ -428,6 +509,12 @@ export function CompanyDetailView({
                       {contact.phone && (
                         <div>
                           <span className="text-muted-foreground">전화:</span> {contact.phone}
+                        </div>
+                      )}
+                      {contact.notes && (
+                        <div className="mt-2 pt-2 border-t border-border">
+                          <span className="text-muted-foreground text-xs block mb-1">메모:</span>
+                          <p className="text-sm whitespace-pre-wrap text-foreground">{contact.notes}</p>
                         </div>
                       )}
                     </div>
@@ -441,12 +528,12 @@ export function CompanyDetailView({
             <h4 className="font-medium">새 담당자 추가</h4>
             <div className="grid gap-3 md:grid-cols-2">
               <Input
-                placeholder="이름"
+                placeholder="이름 *"
                 value={newContact.name || ""}
                 onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
               />
               <Input
-                placeholder="역할"
+                placeholder="역할 (예: 매니저, 디렉터)"
                 value={newContact.role || ""}
                 onChange={(e) => setNewContact({ ...newContact, role: e.target.value })}
               />
@@ -460,6 +547,16 @@ export function CompanyDetailView({
                 placeholder="전화번호"
                 value={newContact.phone || ""}
                 onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>메모</Label>
+              <Textarea
+                placeholder="담당자에 대한 추가 정보나 메모를 입력하세요..."
+                value={newContact.notes || ""}
+                onChange={(e) => setNewContact({ ...newContact, notes: e.target.value })}
+                rows={4}
+                className="resize-none"
               />
             </div>
             <Button onClick={handleAddContact} className="gap-2">

@@ -1,0 +1,18 @@
+# Task ID: 5
+# Title: Migrate data store to Supabase database operations
+# Status: pending
+# Dependencies: 2
+# Priority: high
+# Description: Replace in-memory DataStore with Supabase database operations while maintaining observer pattern
+# Details:
+1. Create lib/store/supabase-store.ts implementing same interface as current DataStore
+2. Replace all CRUD operations with Supabase queries
+3. Implement real-time subscriptions using Supabase Realtime
+4. Maintain observer pattern for UI reactivity using tanstack/react-query@5.63.0
+5. Create custom hooks for each entity type (useCompanies, usePeople, etc.)
+6. Implement optimistic updates for better UX
+7. Add proper error handling and retry logic
+8. Migrate seed data to database migrations
+
+# Test Strategy:
+Test all CRUD operations work correctly. Verify real-time updates propagate to all connected clients. Test optimistic updates rollback on server errors. Ensure data consistency across components.

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react"
 import { useStore } from "@/lib/hooks/use-store"
+import { useSettings } from "@/lib/hooks/api/use-settings"
 import { dataStore } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,17 @@ import { TimelineCalendar } from "@/components/personal-work/timeline-calendar"
 import type { TimeEntry, WorkItem, WorkItemActual } from "@/lib/types"
 
 export default function PersonalWorkPage() {
-  const { projects, people, settings, timeEntries } = useStore()
+  const { projects, people, timeEntries } = useStore()
+  const { settings: remoteSettings } = useSettings()
+  const settings =
+    remoteSettings ??
+    dataStore.settings ?? {
+      projectTypes: [],
+      devModes: [],
+      tags: [],
+      workHoursPerDay: 8,
+      workDaysThisMonth: [],
+    }
   const [selectedDate, setSelectedDate] = useState(new Date())
   const [selectedPersonId, setSelectedPersonId] = useState<string>("person-1")
   const [extraWorkDialogOpen, setExtraWorkDialogOpen] = useState(false)

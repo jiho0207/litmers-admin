@@ -1,0 +1,775 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Set up Supabase project and database schema",
+        "description": "Initialize Supabase project, configure environment variables, and create database tables according to the PRD requirements",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "details": "1. Create Supabase project if not exists\n2. Set up environment variables (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY)\n3. Create database schema with tables: companies, company_contacts, people, person_permissions, contracts, milestones, projects, work_items, approvals, audit_logs, settings\n4. Set up Row Level Security (RLS) policies for each table\n5. Create indexes for performance optimization on frequently queried fields\n6. Test database connection using Supabase MCP already configured in .cursor/mcp.json\n\n## Progress Update\n\nExisting Supabase project identified (pjvcfvucruqzorpqknrj - \"cigro\" project).\n\n### Completed Items:\n\n1. **Supabase Project Setup:**\n   - Project ID: pjvcfvucruqzorpqknrj (\"cigro\" project)\n   - Supabase MCP configuration complete (.cursor/mcp.json)\n\n2. **Database Schema Creation:**\n   - ✅ companies (1 row)\n   - ✅ company_contacts\n   - ✅ people (15 rows)\n   - ✅ person_permissions (14 rows)\n   - ✅ contracts\n   - ✅ milestones\n   - ✅ projects\n   - ✅ work_items\n   - ✅ approvals (1 row)\n   - ✅ audit_logs\n   - ✅ settings (1 row)\n   - ✅ All foreign key constraints established\n   - ✅ All ENUM types defined\n\n3. **Index Creation:**\n   - ✅ approvals: user_id, status, created_at\n   - ✅ audit_logs: entity_type+entity_id, at\n   - ✅ contracts: company_id, sales_owner_id, pm_owner_id, dates\n   - ✅ milestones: contract_id, due_date\n   - ✅ people: role, active\n   - ✅ projects: contract_id\n   - ✅ work_items: project_id, assignee_id\n\n4. **Row Level Security (RLS) Policies:**\n   - ✅ All tables have RLS enabled (11 tables)\n   - ✅ 44 RLS policies created\n   - ✅ Service role key automatically bypasses RLS (for admin operations)\n   - ✅ Anon key users can only access if authenticated\n   - ✅ Permission-based access control handled at application level\n   - ✅ Migration file created: supabase/migrations/20250109_enable_rls_policies.sql\n\n5. **Environment Variables Guide:**\n   - ✅ .env.example file created\n   - ✅ Supabase project information verified\n\n### Design Considerations:\n\n- Service role key is used for admin operations as it bypasses RLS\n- Frontend direct access is enabled considering the incomplete state of Python backend\n- RLS policies are designed to prevent issues during schema changes and data modifications\n\n### User Action Required:\n\n- Create .env file with actual values from Supabase dashboard\n- Validate configuration using lib/supabase/env.ts validateRequiredSupabaseEnv() function",
+        "testStrategy": "Verify all tables are created correctly by running test queries through Supabase dashboard. Test RLS policies by attempting unauthorized access. Confirm indexes are properly created and improving query performance. Verify environment variables are correctly set up and accessible in both server and client components.",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement Row Level Security (RLS) policies",
+            "description": "Enable and configure Row Level Security policies for all database tables to ensure proper access control",
+            "dependencies": [],
+            "details": "1. Enable RLS on all tables (companies, company_contacts, people, person_permissions, contracts, milestones, projects, work_items, approvals, audit_logs, settings)\n2. Create appropriate RLS policies based on user roles and permissions\n3. Test policies to ensure they correctly restrict unauthorized access\n4. Document the implemented policies for future reference\n<info added on 2025-11-09T05:34:21.409Z>\n## RLS Implementation Completed\n\n1. **All tables have RLS enabled:**\n   - companies, company_contacts, people, person_permissions\n   - contracts, milestones, projects, work_items\n   - approvals, audit_logs, settings\n\n2. **RLS Policy Design Principles:**\n   - Service role key automatically bypasses RLS (for admin operations)\n   - Anon key users can only access if authenticated\n   - Permission-based access control handled at application level (for performance and flexibility)\n\n3. **Special Handling:**\n   - work_items: Policy for viewing own work + policy for viewing all (with app-level filtering)\n   - approvals: Policy for viewing own approval requests + policy for viewing all\n   - person_permissions: Policy for viewing own permissions + policy for viewing all\n   - audit_logs: Read/insert only (no update/delete allowed)\n   - settings: Read/update only (no insert/delete allowed)\n\n4. **Migration File Created:**\n   - supabase/migrations/20250109_enable_rls_policies.sql\n   - Successfully applied to Supabase\n</info added on 2025-11-09T05:34:21.409Z>",
+            "status": "done",
+            "testStrategy": "Test each RLS policy by attempting to access data with different user roles. Verify that users can only access data they are authorized to see. Test edge cases such as users with multiple roles or special permissions."
+          },
+          {
+            "id": 2,
+            "title": "Verify environment variables configuration",
+            "description": "Confirm that all required Supabase environment variables are properly set up in the .env file",
+            "dependencies": [],
+            "details": "1. Check that NEXT_PUBLIC_SUPABASE_URL is correctly set to the Supabase project URL\n2. Verify NEXT_PUBLIC_SUPABASE_ANON_KEY is properly configured\n3. Ensure SUPABASE_SERVICE_ROLE_KEY is securely stored\n4. Test that the application can connect to Supabase using these environment variables\n<info added on 2025-11-09T05:35:10.538Z>\n5. Environment Variable Setup Guide Completed:\n\n   - Created .env.example file based on Supabase project information\n   - Required variables: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY\n   - Optional variables: SUPABASE_SERVICE_ROLE_KEY, SUPABASE_PROJECT_ID, SUPABASE_JWT_SECRET\n\n6. Supabase Project Information:\n   - Project ID: pjvcfvucruqzorpqknrj\n   - Project URL: https://pjvcfvucruqzorpqknrj.supabase.co\n   - Region: ap-northeast-2\n   - Status: ACTIVE_HEALTHY\n\n7. Environment Variable Configuration Instructions:\n   - Copy .env.example to .env\n   - Fill in actual key values from Supabase dashboard\n   - Keep Service Role Key secure and never expose in client-side code\n\n8. Next Steps for Users:\n   - Create .env file with actual values\n   - Validate configuration using lib/supabase/env.ts validateRequiredSupabaseEnv() function\n</info added on 2025-11-09T05:35:10.538Z>",
+            "status": "done",
+            "testStrategy": "Test application connectivity to Supabase using the configured environment variables. Verify that both client-side and server-side components can successfully connect to the database."
+          },
+          {
+            "id": 3,
+            "title": "Document design considerations and implementation details",
+            "description": "Create comprehensive documentation of the Supabase implementation including design decisions and special considerations",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "1. Document the RLS policy implementation details and rationale\n2. Explain the decision to handle permission-based access control at the application level\n3. Document the considerations for frontend direct access with incomplete Python backend\n4. Create a guide for developers on how to work with the implemented database schema\n5. Document the service role key usage and security considerations\n6. Create a troubleshooting guide for common Supabase connection issues",
+            "status": "done",
+            "testStrategy": "Review documentation with team members to ensure clarity and completeness. Verify that all design decisions are properly explained and justified."
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "title": "Implement Supabase client configuration and utilities",
+        "description": "Set up Supabase client for both server and client components with proper authentication handling",
+        "status": "done",
+        "dependencies": [
+          1
+        ],
+        "priority": "high",
+        "details": "1. Install @supabase/supabase-js@2.80.0 and @supabase/ssr@0.7.0\n2. Create lib/supabase/client.ts for browser client initialization\n3. Create lib/supabase/server.ts for server-side client with cookie handling\n4. Create lib/supabase/middleware.ts for auth middleware\n5. Implement type generation using Supabase CLI: npx supabase gen types typescript\n6. Create utility functions for common database operations\n7. Implement connection pooling and error handling strategies\n<info added on 2025-11-09T05:11:53.638Z>\n8. Implementation Status Update:\n   - Not started: @supabase/supabase-js and @supabase/ssr packages not installed\n   - Not started: lib/supabase directory not created\n   - Not started: Supabase client configuration not implemented\n\n9. Important Project Context:\n   - Backend will be implemented in Python per PRD\n   - Supabase client will only be used in the frontend (Next.js)\n   - Python backend may use Supabase MCP or direct PostgreSQL connections\n   - This task should focus on frontend Supabase client configuration\n   - Supabase MCP will be used for development/management, while the actual application will use @supabase/supabase-js\n</info added on 2025-11-09T05:11:53.638Z>\n\n<info added on 2025-11-10T12:00:00.000Z>\n10. Implementation Status Update (COMPLETED):\n   - Completed: @supabase/supabase-js@2.80.0 and @supabase/ssr@0.7.0 packages installed\n   - Completed: lib/supabase directory created with all required files\n   - Completed: Supabase client configuration fully implemented\n\n11. Implementation Details:\n   - lib/supabase/client.ts: Successfully implemented browser client with getBrowserSupabaseClient() and getBrowserSession() functions\n   - lib/supabase/server.ts: Successfully implemented server client with createScopedServerClient(), getServiceSupabaseClient(), and getServerSession() functions\n   - lib/supabase/middleware.ts: Successfully implemented auth middleware with withSupabaseAuth() and enforceAuthenticatedRoute() functions\n   - lib/supabase/env.ts: Successfully implemented environment variable management with validation logic and helper functions\n   - lib/supabase/utils.ts: Successfully implemented database operation utilities with error handling and retry logic\n   - lib/supabase/types.gen.ts: File created and ready for type generation\n   - package.json: Added supabase:types script for type generation\n\n12. Next Steps:\n   - Verify environment variables (.env file) are properly configured\n   - Run type generation script to populate types.gen.ts\n   - Document the implemented functions for team reference\n</info added on 2025-11-10T12:00:00.000Z>",
+        "testStrategy": "Test client initialization in both server and client components. Verify authentication state is properly maintained across navigation. Test error handling for network failures and invalid credentials. Verify environment variable validation works correctly. Test utility functions with various input scenarios including error cases.",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Install required Supabase packages",
+            "description": "Install @supabase/supabase-js@2.80.0 and @supabase/ssr@0.7.0 packages using npm or yarn",
+            "dependencies": [],
+            "details": "Run the following command to install the required packages:\n```bash\nnpm install @supabase/supabase-js@2.80.0 @supabase/ssr@0.7.0\n```\nVerify installation by checking package.json and node_modules directory.",
+            "status": "done",
+            "testStrategy": "Verify packages are correctly listed in package.json and can be imported in TypeScript files without errors."
+          },
+          {
+            "id": 2,
+            "title": "Create browser client implementation",
+            "description": "Create lib/supabase/client.ts for browser client initialization with required functions",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement the browser client with the following functions:\n- getBrowserSupabaseClient(): Returns a Supabase client instance for browser use\n- getBrowserSession(): Retrieves the current user session in browser context\n\nEnsure proper error handling and type safety.",
+            "status": "done",
+            "testStrategy": "Test client initialization in browser context. Verify session retrieval works correctly."
+          },
+          {
+            "id": 3,
+            "title": "Create server client implementation",
+            "description": "Create lib/supabase/server.ts for server-side client with cookie handling and service role functions",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement the server client with the following functions:\n- createScopedServerClient(): Creates a server client with request/response context\n- getServiceSupabaseClient(): Creates a client with service role key for admin operations\n- getServerSession(): Retrieves the current user session in server context\n\nEnsure proper cookie handling and security measures.",
+            "status": "done",
+            "testStrategy": "Test server client initialization with various contexts. Verify service client has elevated permissions."
+          },
+          {
+            "id": 4,
+            "title": "Create authentication middleware",
+            "description": "Create lib/supabase/middleware.ts for auth middleware implementation",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Implement authentication middleware with the following functions:\n- withSupabaseAuth(): Higher-order function to wrap routes with authentication\n- enforceAuthenticatedRoute(): Function to protect routes from unauthenticated access\n\nEnsure proper redirection and error handling.",
+            "status": "done",
+            "testStrategy": "Test middleware correctly identifies authenticated vs unauthenticated requests. Verify proper redirection behavior."
+          },
+          {
+            "id": 5,
+            "title": "Create environment variable management",
+            "description": "Create lib/supabase/env.ts for environment variable validation and access",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement environment variable management with:\n- Validation logic for required environment variables\n- Helper functions like getSupabasePublicUrl(), getSupabaseAnonKey()\n- Type-safe access to environment variables\n\nEnsure proper error messages for missing variables.",
+            "status": "done",
+            "testStrategy": "Test validation logic correctly identifies missing or invalid environment variables. Verify helper functions return correct values."
+          },
+          {
+            "id": 6,
+            "title": "Create database operation utilities",
+            "description": "Create lib/supabase/utils.ts with common database operation functions",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Implement utility functions for database operations:\n- fetchAll(): Retrieve all records of a specific type\n- fetchById(): Retrieve a single record by ID\n- upsertRow(): Insert or update a record\n- deleteById(): Delete a record by ID\n- safeQuery(): Execute queries with retry logic and error handling\n\nImplement proper error handling and retry mechanisms.",
+            "status": "done",
+            "testStrategy": "Test each utility function with various input scenarios. Verify retry logic works correctly for transient errors."
+          },
+          {
+            "id": 7,
+            "title": "Prepare type generation",
+            "description": "Set up type generation infrastructure for Supabase schema",
+            "dependencies": [
+              1
+            ],
+            "details": "Create lib/supabase/types.gen.ts file as a placeholder for generated types. Add supabase:types script to package.json for running type generation using Supabase CLI.",
+            "status": "done",
+            "testStrategy": "Verify script can be executed and generates types correctly. Check that generated types match database schema."
+          },
+          {
+            "id": 8,
+            "title": "Document Supabase client implementation",
+            "description": "Create documentation for the implemented Supabase client functions and utilities",
+            "dependencies": [
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "details": "Create comprehensive documentation covering:\n- Function signatures and parameters\n- Usage examples for common scenarios\n- Error handling recommendations\n- Environment variable requirements\n- Type generation process\n\nStore documentation in project wiki or README.md file.",
+            "status": "done",
+            "testStrategy": "Verify documentation accurately reflects implemented functionality. Test code examples to ensure they work as documented."
+          },
+          {
+            "id": 9,
+            "title": "Run type generation and verify types",
+            "description": "Execute type generation script and verify generated types match database schema",
+            "dependencies": [
+              7
+            ],
+            "details": "Run the supabase:types script to generate TypeScript types from the database schema. Verify generated types match expected database structure and can be used in the application code.",
+            "status": "done",
+            "testStrategy": "Verify generated types can be imported and used in application code. Test type checking catches mismatches between code and database schema."
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Implement authentication flow with Supabase Auth",
+        "description": "Create login, signup, and session management using Supabase Auth with email/password authentication",
+        "details": "1. Create app/auth/login/page.tsx with email/password form using React Hook Form and Zod validation\n2. Create app/auth/signup/page.tsx with registration form\n3. Implement auth context provider in lib/contexts/auth-context.tsx\n4. Add session management with JWT token refresh\n5. Create middleware.ts for protecting routes\n6. Implement logout functionality\n7. Add password reset flow\n8. Configure session timeout (24 hours as per PRD)\n<info added on 2025-11-09T05:11:58.354Z>\n## Current Status Assessment\n\n❌ Not Started:\n- app/auth directory not created\n- Authentication pages missing (login, signup)\n- middleware.ts not implemented\n- Auth context not created\n\n## Integration Requirements\n\n- Integrate Supabase Auth with Python backend\n- Handle authentication through Supabase Auth on frontend\n- Implement JWT token-based session management\n- Connect with approval system (Task 4)\n- Add logic to automatically register new users in the approvals table during signup\n\n## Technical Considerations\n\n- Ensure JWT tokens are properly passed to Python backend\n- Create appropriate database triggers for approvals table integration\n- Implement proper error handling for auth state synchronization\n- Add user role assignment during registration process\n</info added on 2025-11-09T05:11:58.354Z>",
+        "testStrategy": "Test complete authentication flow: signup, email verification, login, session persistence, and logout. Verify protected routes redirect to login when unauthenticated. Test session timeout and refresh token mechanisms.",
+        "priority": "high",
+        "dependencies": [
+          2
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create authentication pages with form validation",
+            "description": "Implement login and signup pages with React Hook Form and Zod validation",
+            "dependencies": [],
+            "details": "Create app/auth/login/page.tsx and app/auth/signup/page.tsx with email/password forms. Implement form validation using React Hook Form with Zod schema validation. Include error handling for authentication failures and success redirects. Style forms according to design system.",
+            "status": "done",
+            "testStrategy": "Test form validation for both valid and invalid inputs. Verify error messages display correctly. Test successful submission redirects to appropriate pages."
+          },
+          {
+            "id": 2,
+            "title": "Implement authentication context provider",
+            "description": "Create auth context provider for managing authentication state throughout the application",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement auth context provider in lib/contexts/auth-context.tsx that manages user authentication state. Include functions for login, signup, logout, and checking authentication status. Connect to Supabase Auth API for authentication operations. Provide hooks for components to access auth state.",
+            "status": "done",
+            "testStrategy": "Test context provides correct authentication state. Verify login/logout functions update context state appropriately. Test auth state persistence across page refreshes."
+          },
+          {
+            "id": 3,
+            "title": "Add JWT session management with token refresh",
+            "description": "Implement JWT token handling with automatic refresh and session timeout configuration",
+            "dependencies": [
+              2
+            ],
+            "details": "Add JWT token storage and management in the auth context. Implement token refresh logic to maintain sessions. Configure session timeout to 24 hours as specified in PRD. Handle token expiration gracefully with automatic logout. Ensure tokens are properly passed to backend API calls.",
+            "status": "done",
+            "testStrategy": "Test token refresh mechanism works correctly. Verify session timeout after 24 hours. Test token persistence across browser refreshes. Verify expired tokens trigger appropriate authentication flows."
+          },
+          {
+            "id": 4,
+            "title": "Create middleware for route protection",
+            "description": "Implement Next.js middleware to protect routes based on authentication status",
+            "dependencies": [
+              3
+            ],
+            "details": "Create middleware.ts to check authentication status for protected routes. Implement redirect logic to send unauthenticated users to login page. Configure public routes that don't require authentication. Add path matching patterns for protected routes. Ensure middleware properly validates JWT tokens.",
+            "status": "done",
+            "testStrategy": "Test middleware redirects unauthenticated users to login page. Verify authenticated users can access protected routes. Test public routes are accessible without authentication. Verify expired tokens trigger redirects."
+          },
+          {
+            "id": 5,
+            "title": "Implement password reset and logout functionality",
+            "description": "Add password reset flow and logout functionality to complete the authentication system",
+            "dependencies": [
+              4
+            ],
+            "details": "Create password reset request page with email form. Implement password reset confirmation page with token validation. Add logout functionality in the auth context and UI components. Connect reset flow to Supabase Auth API. Implement user registration in approvals table during signup as per integration requirements.",
+            "status": "done",
+            "testStrategy": "Test complete password reset flow including email delivery. Verify logout clears authentication state and redirects appropriately. Test integration with approvals table during signup process."
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Create approval system for new user registrations",
+        "description": "Implement the approval workflow where new signups are pending until approved by admin",
+        "status": "done",
+        "dependencies": [
+          3
+        ],
+        "priority": "high",
+        "details": "1. Create database trigger to automatically insert into approvals table on user signup (already implemented in Task 3)\n2. Set match_type to \"no_match\" and candidate_people_ids to empty array for all approvals\n3. Create components/people/approval-list.tsx for viewing pending approvals\n4. Create components/people/approval-dialog.tsx for approve/reject actions\n5. Implement approval API endpoints with proper authorization\n6. Add automatic person creation on approval using signup email\n7. Create rejection flow with optional reason and user account deletion\n8. Implement notification system for approval status",
+        "testStrategy": "Test signup creates pending approval record with match_type=\"no_match\" and empty candidate_people_ids. Test approval creates person record with signup email and links properly. Verify rejected users cannot access system and are completely removed from auth.users. Test authorization on approval endpoints. Verify real-time updates and notifications work correctly.",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create approval list component with pending user display",
+            "description": "Build components/people/approval-list.tsx that displays all pending approval requests with user information and action buttons. The component must check for accessPeopleManagement permission before rendering.",
+            "dependencies": [],
+            "details": "Create a new component that fetches pending approvals from the approvals table where status='pending'. Display user email, full name, company, registration date. Remove any email matching display as match_type will always be \"no_match\". Include approve/reject action buttons for each entry. Implement permission check using person_permissions.access_people_management field. Use Supabase client directly since Python backend is not complete.\n<info added on 2025-11-09T06:13:20.499Z>\nUpdate requirement details:\n\nCreate a new component that fetches pending approvals from the approvals table where status='pending'. Display only user email, full name, company, and registration date. No need to implement email matching logic as match_type will always be \"no_match\". Do not display match_type field (or optionally display it as \"신규\"/New). Do not display candidate_people_ids. Include only approve/reject action buttons for each entry. Implement permission check using person_permissions.access_people_management field. Use Supabase client directly since Python backend is not complete.\n</info added on 2025-11-09T06:13:20.499Z>\n<info added on 2025-11-09T07:51:34.591Z>\n## Implementation Status: COMPLETED ✅\n\n**Component Created:** `components/people/approval-list.tsx`\n\n**Features Implemented:**\n- ✅ Fetches pending approvals from `approvals` table where `status='pending'`\n- ✅ Displays user email, full name, company, and registration date\n- ✅ Shows \"신규\" (New) badge instead of match_type\n- ✅ Includes approve/reject action buttons for each entry\n- ✅ Implements permission check using `usePeopleManagementPermission()` hook\n- ✅ Uses Supabase client directly (no Python backend dependency)\n- ✅ Real-time subscription to approvals table for live updates\n- ✅ Loading states and error handling\n- ✅ Refresh functionality\n\n**Technical Details:**\n- Uses `getBrowserSupabaseClient()` for database queries\n- Implements Supabase real-time channel subscription\n- Handles INSERT, UPDATE, DELETE events automatically\n- Updates pending count callback for badge display\n- Permission-based rendering with proper error messages\n</info added on 2025-11-09T07:51:34.591Z>",
+            "status": "done",
+            "testStrategy": "Verify component only renders for users with accessPeopleManagement permission. Test that pending approvals are displayed correctly with all user details. Ensure action buttons trigger appropriate functions."
+          },
+          {
+            "id": 2,
+            "title": "Create approval dialog with person creation workflow",
+            "description": "Build components/people/approval-dialog.tsx that handles approval/rejection flow with automatic person creation popup when approving, using the signup email.",
+            "dependencies": [
+              1
+            ],
+            "details": "Create dialog component triggered from approval list. For approval action: open person creation form with signup email pre-filled and non-editable. After person creation, update approvals table status to 'approved', add entry to people table, and create person_permissions record. For rejection: show optional reason input field and update status to 'rejected' or delete from approvals table.\n<info added on 2025-11-09T06:13:49.587Z>\nCreate dialog component triggered from approval list. For approval action: open person creation form with signup email pre-filled and non-editable, retrieving the email directly from auth.users table using the user_id from the approvals table. No email matching logic or candidate_people_ids will be used.\n\nWhen approval button is clicked:\n- Fetch email from auth.users table using approvals.user_id\n- Pre-fill and lock email field in person creation form\n- Administrator completes remaining fields (name, role, contract type, salary, tech stack, permissions, etc.)\n\nAfter person creation:\n- Add entry to people table\n- Create person_permissions record with permission information\n- Update approvals table: set status='approved', set linked_person_id, update reviewed_by and reviewed_at fields\n\nFor rejection:\n- Show optional reason input field\n- Either delete the record from approvals table or update status to 'rejected'\n</info added on 2025-11-09T06:13:49.587Z>\n<info added on 2025-11-09T07:51:41.395Z>\n## Implementation Status: COMPLETED ✅\n\n**Component Created:** `components/people/approval-dialog.tsx`\n\n**Features Implemented:**\n- ✅ Dialog component triggered from approval list\n- ✅ Approval mode: Opens person creation form with signup email pre-filled and locked\n- ✅ Fetches email from auth.users table using `/api/approvals/[id]/user` endpoint\n- ✅ Person creation form includes all required fields:\n  - Name, role, contract type, annual salary, skill stacks\n  - Active status toggle\n  - Permission checkboxes (7 permissions)\n  - Notes field\n- ✅ Rejection mode: Shows optional reason input field\n- ✅ Calls `/api/approvals/approve` endpoint for approval\n- ✅ Calls `/api/approvals/reject` endpoint for rejection\n- ✅ Proper error handling and loading states\n- ✅ Toast notifications for success/error\n\n**Technical Details:**\n- Email is fetched via API endpoint that uses service role to access auth.users\n- Email field is non-editable in person form\n- Form validation using React state management\n- Skill stack management with add/remove functionality\n- Permission toggles for all 7 permission types\n</info added on 2025-11-09T07:51:41.395Z>",
+            "status": "done",
+            "testStrategy": "Test approval flow creates person with signup email and updates approval status. Verify rejection updates status correctly. Ensure email is pre-filled and locked in person form."
+          },
+          {
+            "id": 3,
+            "title": "Add approval integration to people management page",
+            "description": "Integrate the approval list component into the existing people management page at app/(dashboard)/people/page.tsx, adding tab or section for pending approvals visible to authorized users.",
+            "dependencies": [
+              1
+            ],
+            "details": "Modify people/page.tsx to include tabs or sections: existing people list and pending approvals. Check user permissions using person_permissions table to conditionally show approval section. Add badge indicator showing count of pending approvals. Ensure smooth navigation between people list and approval management. Update page layout to accommodate new approval workflow.\n<info added on 2025-11-09T06:13:31.972Z>\n## Updated Implementation Details\n\n- Modify people/page.tsx to include tabs or sections: existing people list and pending approvals\n- Check user permissions using person_permissions table to conditionally show approval section\n- Add badge indicator showing count of pending approvals\n- When approval button is clicked, open person creation form\n- Auto-populate email field with the email retrieved from auth.users table using the user_id from approvals table (make this field non-editable)\n- Remove any implementation related to match_type or candidate_people_ids as these are no longer used\n- Allow administrators to manually input other required fields (name, role, contract type, etc.)\n- Ensure smooth navigation between people list and approval management\n- Update page layout to accommodate new approval workflow\n</info added on 2025-11-09T06:13:31.972Z>\n<info added on 2025-11-09T07:51:47.454Z>\n## Implementation Status: COMPLETED ✅\n\n**File Modified:** `app/(dashboard)/people/page.tsx`\n\n**Features Implemented:**\n- ✅ Added tabs for \"인력 목록\" (People List) and \"승인 대기\" (Pending Approvals)\n- ✅ Conditional rendering based on `usePeopleManagementPermission()` hook\n- ✅ Badge indicator showing count of pending approvals\n- ✅ Smooth navigation between people list and approval management\n- ✅ Approval dialog integration with proper state management\n- ✅ Refresh key mechanism for approval list updates\n- ✅ Approval action handlers (approve/reject) properly connected\n\n**Technical Details:**\n- Uses shadcn/ui Tabs component for navigation\n- Badge shows pending count with visual indicator\n- Tab automatically switches to \"people\" if user loses permission\n- Approval dialog state managed with React useState\n- Refresh key increments on approval completion to trigger list refresh\n</info added on 2025-11-09T07:51:47.454Z>",
+            "status": "done",
+            "testStrategy": "Verify approval section only appears for users with proper permissions. Test tab navigation works correctly. Ensure pending count badge updates in real-time."
+          },
+          {
+            "id": 4,
+            "title": "Implement real-time updates and notifications for approvals",
+            "description": "Add Supabase real-time subscriptions to update approval list when new signups occur, and implement notification system to inform users of approval status changes.",
+            "dependencies": [
+              1,
+              3
+            ],
+            "details": "Set up Supabase real-time subscription on approvals table to listen for insert/update events. Update approval list component automatically when new pending requests arrive. For approved users, send notification (could be email via Supabase Edge Functions or in-app toast). For rejected users, handle gracefully with appropriate messaging. Ensure approval status changes are reflected immediately across all connected clients.\n<info added on 2025-11-09T07:51:55.133Z>\n## Implementation Status: COMPLETED ✅\n\n**Components Created:**\n- `components/approvals/approval-notifier.tsx` - Notification listener\n- Real-time subscription in `components/people/approval-list.tsx`\n\n**Features Implemented:**\n- ✅ Supabase real-time subscription on approvals table\n- ✅ Listens for INSERT, UPDATE, DELETE events\n- ✅ Automatic approval list updates when new signups occur\n- ✅ Notification system for approved users via toast\n- ✅ Real-time updates reflected immediately across all connected clients\n- ✅ Proper channel cleanup on component unmount\n\n**Technical Details:**\n- Uses Supabase Realtime channels with `postgres_changes` event\n- ApprovalNotificationListener component listens for user's own approval status changes\n- Toast notification shown when status changes to \"approved\"\n- ApprovalList component subscribes to all approval changes for admin users\n- Prevents duplicate notifications using ref-based tracking\n- No notifications sent for rejected users (as per PRD requirement)\n</info added on 2025-11-09T07:51:55.133Z>",
+            "status": "done",
+            "testStrategy": "Test real-time updates when new signup occurs. Verify approved users receive appropriate notifications. Test multiple clients see updates simultaneously."
+          },
+          {
+            "id": 5,
+            "title": "Remove email matching logic and update data structure",
+            "description": "Update the approval system to remove all email matching logic and set fixed values for match_type and candidate_people_ids fields.",
+            "dependencies": [],
+            "details": "Modify the approval system to set match_type=\"no_match\" and candidate_people_ids=[] (empty array) for all new approval records. Remove any UI elements or logic that previously displayed or processed email matching information. Update database triggers or API endpoints that handle new user registrations to ensure these fixed values are set correctly. This change simplifies the approval workflow by eliminating the email matching process.\n<info added on 2025-11-09T06:14:06.835Z>\n## Update Status\n\n**Completed:**\n- Task 3's signup function already implements match_type=\"no_match\" and candidate_people_ids=[] settings\n- The signup function in lib/contexts/auth-context.tsx has been updated\n\n**Verification Items:**\n- Confirm all new approval records are created with match_type=\"no_match\" and candidate_people_ids=[]\n- Verify UI components no longer display email matching related information\n</info added on 2025-11-09T06:14:06.835Z>",
+            "status": "done",
+            "testStrategy": "Verify all new approval records have match_type=\"no_match\" and empty candidate_people_ids. Test that UI components do not display any email matching information. Ensure approval workflow functions correctly with these simplified data structures."
+          },
+          {
+            "id": 7,
+            "title": "Implement API endpoints for approval workflow",
+            "description": "Create API endpoints to handle approval and rejection actions with proper authorization",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "## Implementation Status: COMPLETED ✅\n\n**API Endpoints Created:**\n- `/api/approvals/approve` - Creates person and updates approval status\n- `/api/approvals/reject` - Deletes user account and approval record\n- `/api/approvals/[id]/user` - Fetches user info for approval dialog\n\n**Features Implemented:**\n- ✅ Authorization checks using person_permissions\n- ✅ Person creation on approval with email from auth.users\n- ✅ Permission record creation for approved users\n- ✅ Complete user account deletion for rejected users\n- ✅ Audit logging for all approval actions\n- ✅ Proper error handling and validation\n\n**Technical Details:**\n- Uses service role Supabase client for admin operations\n- Implements transaction-like behavior for multi-step operations\n- Validates input data before processing\n- Returns appropriate HTTP status codes and error messages\n- Handles edge cases (concurrent approvals, already processed, etc.)",
+            "status": "done",
+            "testStrategy": "Test authorization enforcement on all endpoints. Verify person creation works correctly on approval. Test user deletion works on rejection. Ensure proper error handling for edge cases."
+          },
+          {
+            "id": 8,
+            "title": "Conduct end-to-end testing of approval workflow",
+            "description": "Perform comprehensive testing of the complete approval workflow from signup to approval/rejection",
+            "dependencies": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "details": "Test the complete approval workflow end-to-end to ensure all components work together seamlessly. Verify the following scenarios:\n\n1. New user signup creates pending approval record with correct data\n2. Admin can view pending approvals with proper information display\n3. Approval process creates person record and links it correctly\n4. Rejection process completely removes user account\n5. Real-time updates work across multiple clients\n6. Notifications appear for approved users\n7. Permission checks prevent unauthorized access\n8. Edge cases are handled properly (concurrent approvals, network failures, etc.)\n\nDocument any issues found and create follow-up tasks if necessary.",
+            "status": "done",
+            "testStrategy": "Create test plan covering all aspects of the approval workflow. Test with multiple users and different permission levels. Verify all edge cases and error scenarios. Document results and any issues found."
+          },
+          {
+            "id": 6,
+            "title": "Implement user account deletion for rejected registrations",
+            "description": "Ensure rejected user accounts are completely deleted from auth.users table, preventing login access",
+            "details": "## Implementation Status: COMPLETED ✅\n\n**File:** `app/api/approvals/reject/route.ts`\n\n**Features Implemented:**\n- ✅ Deletes user account from `auth.users` table using `service.auth.admin.deleteUser()`\n- ✅ Deletes approval record from `approvals` table\n- ✅ Creates audit log entry for rejection action\n- ✅ Proper error handling for deletion failures\n- ✅ Validates approval status before processing\n- ✅ No notifications sent to rejected users (as per PRD)\n\n**Technical Details:**\n- Uses service role Supabase client for admin operations\n- Deletes user account first, then approval record\n- Includes optional rejection reason in audit log message\n- Returns success response only after both deletions succeed\n- Handles edge cases (approval not found, already processed, etc.)",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Migrate data store to Supabase database operations",
+        "description": "Replace in-memory DataStore with Supabase database operations while maintaining observer pattern",
+        "details": "1. Create lib/store/supabase-store.ts implementing same interface as current DataStore\n2. Replace all CRUD operations with Supabase queries\n3. Implement real-time subscriptions using Supabase Realtime\n4. Maintain observer pattern for UI reactivity using tanstack/react-query@5.63.0\n5. Create custom hooks for each entity type (useCompanies, usePeople, etc.)\n6. Implement optimistic updates for better UX\n7. Add proper error handling and retry logic\n8. Migrate seed data to database migrations",
+        "testStrategy": "Test all CRUD operations work correctly. Verify real-time updates propagate to all connected clients. Test optimistic updates rollback on server errors. Ensure data consistency across components.",
+        "priority": "high",
+        "dependencies": [
+          2
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create Supabase store implementation with DataStore interface",
+            "description": "Create lib/store/supabase-store.ts that implements the same interface as the current in-memory DataStore class to ensure compatibility",
+            "dependencies": [],
+            "details": "Create a new SupabaseStore class that mirrors the existing DataStore interface, maintaining all the same method signatures for companies, people, contracts, projects, audit logs, and settings. This will ensure drop-in replacement compatibility with existing code using the store.",
+            "status": "done",
+            "testStrategy": "Unit test that SupabaseStore implements all DataStore methods with the same signatures and return types"
+          },
+          {
+            "id": 2,
+            "title": "Implement React Query setup and custom hooks infrastructure",
+            "description": "Set up React Query provider, configure query client with proper defaults, and create base hook patterns for data fetching",
+            "dependencies": [
+              1
+            ],
+            "details": "Install @tanstack/react-query@5.63.0, create QueryClient configuration with retry logic and cache settings, set up QueryClientProvider in the app layout, and establish patterns for custom hooks that will be used across all entity types",
+            "status": "done",
+            "testStrategy": "Verify QueryClientProvider is properly integrated and test cache invalidation patterns work correctly"
+          },
+          {
+            "id": 3,
+            "title": "Replace CRUD operations with Supabase queries and mutations",
+            "description": "Transform all in-memory CRUD operations (add, update, delete) for each entity type to use Supabase database queries",
+            "dependencies": [
+              1
+            ],
+            "details": "Replace in-memory array manipulations with Supabase client queries using getBrowserSupabaseClient(), implement proper error handling for database operations, maintain audit logging functionality by creating audit records in the database, and ensure all operations return the expected data format",
+            "status": "done",
+            "testStrategy": "Integration tests for each CRUD operation verifying data persistence and correct return values"
+          },
+          {
+            "id": 4,
+            "title": "Implement real-time subscriptions and observer pattern",
+            "description": "Set up Supabase Realtime subscriptions to maintain the observer pattern for UI reactivity across all entity types",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Implement Supabase Realtime channels for companies, people, contracts, and projects tables, integrate real-time updates with React Query cache invalidation to trigger UI updates, maintain the existing subscribe/notify pattern through React Query's built-in reactivity",
+            "status": "done",
+            "testStrategy": "Test real-time updates propagate to multiple connected clients and verify UI updates automatically"
+          },
+          {
+            "id": 5,
+            "title": "Create entity-specific custom hooks with optimistic updates",
+            "description": "Develop custom React Query hooks for each entity type (useCompanies, usePeople, useContracts, useProjects) with optimistic update support",
+            "dependencies": [
+              2,
+              4
+            ],
+            "details": "Create hooks using useQuery for fetching, useMutation for updates with optimistic UI updates, implement proper TypeScript typing using existing types from lib/types.ts, add error boundaries and loading states, ensure hooks work with existing components that use useStore()",
+            "status": "done",
+            "testStrategy": "Test optimistic updates rollback on server errors and verify data consistency across components"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Implement permission-based access control system",
+        "description": "Create fine-grained permission system with 7 different permission types as defined in PRD",
+        "details": "1. Create permission checking utilities in lib/auth/permissions.ts\n2. Implement permission checks in API routes\n3. Create PermissionGuard component for UI protection\n4. Add permission checks to navigation menu items\n5. Implement RLS policies based on permissions\n6. Create permission management UI in person form\n7. Add bulk permission update functionality\n8. Implement permission inheritance for roles",
+        "testStrategy": "Test each permission type restricts access correctly. Verify UI elements hide/show based on permissions. Test API endpoints reject unauthorized requests. Verify RLS policies enforce permissions at database level.",
+        "priority": "high",
+        "dependencies": [
+          4
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create permission checking utilities in lib/auth/permissions.ts",
+            "description": "Develop comprehensive permission checking utilities to validate user access for all 7 permission types defined in the PRD. These utilities will form the foundation of the permission system.",
+            "dependencies": [],
+            "details": "Create a new permissions.ts file in lib/auth/ directory with utility functions for checking each permission type: viewAllPersonalWork, accessProjectManagement, viewProjectCosts, accessCompanyManagement, accessPeopleManagement, accessAdminDashboard, and accessSettings. Include functions like hasPermission(), requirePermission(), and batch permission checking utilities. Implement error handling for unauthorized access attempts.",
+            "status": "done",
+            "testStrategy": "Unit tests for each permission checking function with mock user data, testing both authorized and unauthorized scenarios. Verify proper error throwing for missing permissions."
+          },
+          {
+            "id": 2,
+            "title": "Implement permission checks in all API routes",
+            "description": "Add permission validation to API routes to ensure only authorized users can perform specific operations based on their assigned permissions.",
+            "dependencies": [
+              1
+            ],
+            "details": "Update existing API routes in app/api/ to include permission checks using the utilities created in subtask 1. Add requirePermission middleware at the beginning of each route handler. Implement permission checks for: people management routes (requirePeopleManagementAccess), project routes (requireProjectManagementAccess), company routes (requireCompanyManagementAccess), settings routes (requireSettingsAccess). Return proper 403 Forbidden responses for unauthorized access attempts.\n<info added on 2025-11-09T16:19:15.957Z>\n## Implementation Status: COMPLETED ✅\n\n**Files Updated:**\n- `app/api/approvals/approve/route.ts` - Updated to use new `@/lib/auth/permissions` module\n- `app/api/approvals/reject/route.ts` - Updated to use new `@/lib/auth/permissions` module\n- `app/api/approvals/[id]/user/route.ts` - Updated to use new `@/lib/auth/permissions` module\n\n**Documentation Created:**\n- `docs/API_PERMISSIONS.md` - Comprehensive guide for adding permission checks to API routes\n\n**Current API Routes with Permission Checks:**\n- All `/api/approvals/*` routes now use `requirePeopleManagementAccess()` from the new permissions module\n- `/api/openapi.json` remains public (no permission check needed)\n\n**Future API Routes:**\n- Documentation includes examples for Companies, Projects, Contracts, Settings, and Dashboard APIs\n- Each will use appropriate permission functions when implemented in Tasks 7-14\n\n**Key Improvements:**\n- Consistent permission checking pattern across all API routes\n- Proper error handling with `handleAuthorizationError()`\n- Clear documentation for future API development\n- Migration from deprecated `@/lib/supabase/permissions` to new `@/lib/auth/permissions`\n</info added on 2025-11-09T16:19:15.957Z>",
+            "status": "done",
+            "testStrategy": "Integration tests for each API endpoint verifying that requests without proper permissions receive 403 responses, while authorized requests proceed normally."
+          },
+          {
+            "id": 3,
+            "title": "Create PermissionGuard component for UI protection",
+            "description": "Build a React component that conditionally renders UI elements based on user permissions, providing client-side access control throughout the application.",
+            "dependencies": [
+              1
+            ],
+            "details": "Create components/auth/PermissionGuard.tsx that wraps UI elements and checks user permissions before rendering. Implement props for required permissions and fallback UI. Create specialized guards like ProjectManagementGuard, PeopleManagementGuard, etc. Update use-permissions.ts hook to support multiple permission checks. Add loading states and error boundaries for permission checks.\n<info added on 2025-11-09T16:24:11.653Z>\n## Implementation Status: COMPLETED ✅\n\n**Files Created:**\n- `components/auth/permission-guard.tsx` - Main PermissionGuard component with specialized guards\n- `docs/PERMISSION_GUARD.md` - Comprehensive usage guide\n\n**Files Updated:**\n- `lib/hooks/use-permissions.ts` - Extended with `usePermission()` and `usePermissions()` hooks\n- `lib/auth/permissions.ts` - Exported `PERMISSION_COLUMN_MAP` for hook usage\n\n**Features Implemented:**\n- ✅ `PermissionGuard` - Single permission check component\n- ✅ `MultiplePermissionGuard` - Multiple permissions with AND/OR modes\n- ✅ Specialized Guard Components:\n  - `PeopleManagementGuard`\n  - `ProjectManagementGuard`\n  - `CompanyManagementGuard`\n  - `AdminDashboardGuard`\n  - `SettingsGuard`\n  - `ProjectCostsGuard`\n  - `PersonalWorkAccessGuard`\n- ✅ `usePermission()` hook - Generic single permission check\n- ✅ `usePermissions()` hook - Multiple permissions check (optimized with single query)\n- ✅ Loading states and error handling\n- ✅ Fallback UI support\n- ✅ Backward compatibility with `usePeopleManagementPermission()`\n\n**Key Improvements:**\n- Optimized permission fetching (multiple permissions in one query)\n- Type-safe permission checking\n- Flexible fallback UI options\n- Comprehensive documentation with examples\n</info added on 2025-11-09T16:24:11.653Z>",
+            "status": "done",
+            "testStrategy": "Component tests using React Testing Library to verify UI elements are shown/hidden based on different permission configurations. Test loading and error states."
+          },
+          {
+            "id": 4,
+            "title": "Add permission checks to navigation menu and implement conditional rendering",
+            "description": "Modify the application sidebar and navigation components to dynamically show or hide menu items based on user permissions.",
+            "dependencies": [
+              3
+            ],
+            "details": "Update components/app-sidebar.tsx to use PermissionGuard for each navigation item. Implement permission checks for: Manager Dashboard (accessAdminDashboard), Project Management (accessProjectManagement), Client Management (accessCompanyManagement), Workforce Management (accessPeopleManagement), Settings (accessSettings). Add visual indicators for restricted items. Update AppHeader component to reflect permissions. Ensure smooth UI transitions when permissions change.\n<info added on 2025-11-09T16:28:08.745Z>\n## Implementation Status: COMPLETED ✅\n\n**Files Updated:**\n- `components/app-sidebar.tsx` - Added PermissionGuard components to navigation items\n\n**Features Implemented:**\n- ✅ Navigation items wrapped with appropriate PermissionGuard components\n- ✅ Manager Dashboard → AdminDashboardGuard\n- ✅ Project Management → ProjectManagementGuard\n- ✅ Client Management → CompanyManagementGuard\n- ✅ Workforce Management → PeopleManagementGuard\n- ✅ Settings → SettingsGuard\n- ✅ Personal Task Management and Change History remain public (no permission check)\n- ✅ Menu items automatically hidden for users without required permissions\n- ✅ Smooth UI transitions when permissions change\n\n**Implementation Details:**\n- Created `NavigationLink` component that conditionally wraps links with PermissionGuard\n- Used `fallback={null}` to hide menu items completely when permission is denied\n- Maintained backward compatibility with existing navigation structure\n</info added on 2025-11-09T16:28:08.745Z>\n<info added on 2025-11-10T01:47:59.637Z>\n## Implementation Status: COMPLETED ✅\n\n**File:** `components/app-sidebar.tsx`\n\n**Features Implemented:**\n- ✅ PermissionGuard already applied to all navigation items\n- ✅ Manager Dashboard - AdminDashboardGuard\n- ✅ Project Management - ProjectManagementGuard\n- ✅ Client Management - CompanyManagementGuard\n- ✅ Workforce Management - PeopleManagementGuard\n- ✅ Settings - SettingsGuard\n- ✅ Personal Task Management and Change History - No permission required (public)\n- ✅ Conditional rendering with fallback={null} (hides menu items without permission)\n\n**Implementation Details:**\n- NavigationLink component wraps each menu item with appropriate PermissionGuard\n- Permission checks are done client-side for UI hiding\n- Server-side protection is handled by API routes (Task 6.2)\n- Smooth UI transitions when permissions change\n</info added on 2025-11-10T01:47:59.637Z>",
+            "status": "done",
+            "testStrategy": "E2E tests simulating users with different permission sets and verifying correct menu items are displayed. Test navigation restrictions for unauthorized routes."
+          },
+          {
+            "id": 5,
+            "title": "Create comprehensive permission management UI in person form",
+            "description": "Enhance the person form dialog to include a complete permission management interface for administrators to grant and revoke permissions.",
+            "dependencies": [
+              1,
+              3
+            ],
+            "details": "Extend components/people/person-form-dialog.tsx with a dedicated permissions section. Create a permissions matrix UI showing all 7 permission types with toggle switches. Add permission inheritance logic for roles (e.g., PM role gets default project permissions). Implement bulk permission operations for efficiency. Add permission history tracking and audit logging. Create permission templates for common role configurations.\n<info added on 2025-11-09T16:28:16.243Z>\n## Implementation Status: COMPLETED ✅\n\n**Files Updated:**\n- `components/people/person-form-dialog.tsx` - Enhanced with role-based permission templates\n\n**Features Implemented:**\n- ✅ Comprehensive permission management UI (already existed, enhanced)\n- ✅ Role-based permission templates:\n  - PM: accessProjectManagement, viewProjectCosts, accessCompanyManagement\n  - Designer/Dev/No-code/QA: accessProjectManagement\n  - Sales: accessCompanyManagement, accessProjectManagement\n- ✅ Automatic permission application when role changes (useEffect)\n- ✅ Manual \"역할 템플릿 적용\" button for re-applying templates\n- ✅ All 7 permission types with toggle switches\n- ✅ \"모두 허용/비허용\" bulk operation\n- ✅ Tooltip descriptions for each permission\n- ✅ Permission matrix UI with clear visual feedback\n\n**Implementation Details:**\n- Created `permissionTemplates` object mapping roles to default permissions\n- Added `applyRoleTemplate()` function to apply role-based permissions\n- Added useEffect hook to automatically apply template when role changes\n- Enhanced CardDescription to inform users about automatic permission application\n- Added manual template application button for user control\n</info added on 2025-11-09T16:28:16.243Z>\n<info added on 2025-11-10T01:48:07.638Z>\n## Implementation Status: COMPLETED ✅\n\n**Files Updated:**\n- `components/people/person-form-dialog.tsx` - Enhanced with role-based permission templates\n\n**Features Implemented:**\n- ✅ Complete permission management UI with all 7 permission types\n- ✅ Permission matrix with toggle switches for each permission\n- ✅ Role-based permission templates (PM, Designer, Dev, No-code, QA, Sales)\n- ✅ Automatic permission inheritance when role is selected\n- ✅ Bulk permission operations (toggle all permissions)\n- ✅ Permission descriptions with tooltips\n- ✅ Visual permission management section in Card component\n- ✅ \"Apply Role Template\" button for quick permission setup\n\n**Permission Templates by Role:**\n- PM: accessProjectManagement, viewProjectCosts, accessCompanyManagement\n- Designer/Dev/No-code/QA: accessProjectManagement\n- Sales: accessCompanyManagement, accessProjectManagement\n\n**UI Features:**\n- Tooltip with Info icon for each permission description\n- Toggle all permissions switch\n- Apply role template button\n- Clean card-based layout for permissions section\n\n**Integration:**\n- Permissions are properly serialized to database column names via repositories.ts\n- Works with createPerson and updatePerson functions\n</info added on 2025-11-10T01:48:07.638Z>",
+            "status": "done",
+            "testStrategy": "UI tests verifying permission toggles update correctly, bulk operations work as expected, and permission changes are properly saved to the database."
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "title": "Create company management module with Supabase",
+        "description": "Implement full CRUD operations for companies with contact management",
+        "status": "done",
+        "dependencies": [
+          5
+        ],
+        "priority": "medium",
+        "details": "1. Create API routes: app/api/companies/route.ts and [id]/route.ts\n2. Implement useCompanies hook with react-query\n3. Update company-form-dialog.tsx to use Supabase operations\n4. Implement contact management with array operations\n5. Implement company search with full-text search\n6. Add simplified duplicate detection logic",
+        "testStrategy": "Test CRUD operations for companies. Verify contact management works correctly. Test search functionality returns accurate results. Verify duplicate detection warns about potential duplicates.",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create API routes for company management",
+            "description": "Implement API routes for handling CRUD operations on companies in the Next.js application",
+            "dependencies": [],
+            "details": "Create app/api/companies/route.ts for GET (list), POST (create) operations and app/api/companies/[id]/route.ts for GET (single), PUT (update), and DELETE operations. Implement proper error handling, validation, and authentication checks. Ensure routes use Supabase client for database operations.",
+            "status": "done",
+            "testStrategy": "Test each endpoint with valid and invalid data. Verify authentication requirements. Test error handling for edge cases like non-existent companies."
+          },
+          {
+            "id": 2,
+            "title": "Implement useCompanies hook with react-query",
+            "description": "Create a custom hook that uses react-query to manage company data fetching, caching, and state management",
+            "dependencies": [
+              1
+            ],
+            "details": "Develop lib/hooks/useCompanies.ts that implements fetching, creating, updating, and deleting companies using the API routes. Implement proper caching, invalidation, and optimistic updates with react-query. Include pagination, filtering, and sorting capabilities. Handle loading and error states appropriately.",
+            "status": "done",
+            "testStrategy": "Test hook behavior with mock API responses. Verify caching works correctly. Test optimistic updates and error recovery. Ensure pagination and filtering work as expected."
+          },
+          {
+            "id": 3,
+            "title": "Update company-form-dialog.tsx to use Supabase operations",
+            "description": "Modify the existing company form dialog to use the new useCompanies hook for CRUD operations",
+            "dependencies": [
+              2
+            ],
+            "details": "Refactor components/companies/company-form-dialog.tsx to use the useCompanies hook for creating and updating companies. Implement form validation using a library like zod or yup. Add loading states during submission. Handle success and error feedback to the user. Ensure all company fields are properly mapped to the form.",
+            "status": "done",
+            "testStrategy": "Test form submission with valid and invalid data. Verify validation rules work correctly. Test loading states and error handling. Ensure form data correctly maps to API requests."
+          },
+          {
+            "id": 4,
+            "title": "Implement contact management with array operations",
+            "description": "Add functionality to manage company contacts as an array within the company record",
+            "dependencies": [
+              3
+            ],
+            "details": "Extend the company form to include a contacts section. Implement add, edit, and remove operations for contacts within the form. Create components/companies/contact-list.tsx and components/companies/contact-form.tsx. Update API routes to handle contact array operations. Ensure proper validation of contact data including email and phone formats.",
+            "status": "done",
+            "testStrategy": "Test adding, editing, and removing contacts. Verify validation of contact fields. Test edge cases like adding duplicate contacts or exceeding reasonable limits."
+          },
+          {
+            "id": 5,
+            "title": "Implement company search with full-text search",
+            "description": "Create a search functionality for companies using Supabase's full-text search capabilities",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Extend the API routes to support search queries. Implement Supabase full-text search on company name, description, and other relevant fields. Create a search component with typeahead functionality. Update useCompanies hook to support search operations. Optimize for performance with debouncing and proper indexing.",
+            "status": "done",
+            "testStrategy": "Test search with various queries. Verify results are relevant and accurate. Test performance with large datasets. Verify typeahead functionality works correctly."
+          },
+          {
+            "id": 6,
+            "title": "Add simplified duplicate detection logic",
+            "description": "Implement basic logic to detect and warn about duplicate company entries based on business registration number",
+            "dependencies": [
+              1
+            ],
+            "details": "Create lib/utils/duplicate-detection.ts with a simplified duplicate detection approach:\n\n1. Implement only the `checkDuplicateBusinessRegistration()` function that checks for exact business registration number matches\n2. Update server-side validation in app/api/companies/route.ts to:\n   - Check for duplicate business registration numbers\n   - Return a warning response instead of blocking the creation\n   - Allow the user to proceed with registration despite duplicates\n\nIn components/companies/company-form-dialog.tsx:\n- Add debounced real-time checking when business registration number is entered\n- Display warning messages when duplicates are found\n- Allow form submission even when duplicates exist\n- Let users make the final decision on whether to proceed\n<info added on 2025-11-10T10:13:04.707Z>\n## Requirement Change\n\n**Changes:**\n- Previous: When business registration number is duplicated, show warning and allow registration\n- New: Block new company creation when business registration number is duplicated\n\n**Implementation:**\n\n1. **Server-side (app/api/companies/route.ts POST):**\n   - Check for duplicates when business registration number is provided\n   - Return 400 Bad Request when duplicate is found\n   - Error message: \"동일한 사업자등록번호가 이미 존재합니다: [기존 회사명]\"\n\n2. **Client-side (company-form-dialog.tsx):**\n   - Implement real-time duplicate checking with debounce when business registration number is entered\n   - When duplicate is found:\n     - Display warning message\n     - Disable the \"Register\" button\n     - Optionally display existing company information\n\n3. **lib/utils/duplicate-detection.ts:**\n   - Implement `checkDuplicateBusinessRegistration()` function\n   - Check for exact business registration number matches\n   - Return existing company information (id, name)\n\n**Error handling:**\n- Server: Return 400 Bad Request with error message\n- Client: Show form validation error and disable submission button\n</info added on 2025-11-10T10:13:04.707Z>\n<info added on 2025-11-10T10:13:17.008Z>\n## Test Strategy\n\n**변경된 테스트 전략:**\n- 이전: \"Test that users can still submit the form despite duplicate warnings\"\n- 변경: \"Test that form submission is blocked when duplicate business registration number is detected\"\n\n**업데이트된 Test Strategy:**\n- Test duplicate detection with identical registration numbers\n- Verify warnings are displayed appropriately\n- Verify form submission is blocked when duplicate is found\n- Verify \"Register\" button is disabled when duplicate is detected\n- Test that server returns 400 Bad Request for duplicate business registration numbers\n- Verify debounced checking works correctly during form input\n- Test edge cases: empty business registration number (should allow), null values\n</info added on 2025-11-10T10:13:17.008Z>",
+            "status": "done",
+            "testStrategy": "Test duplicate detection with identical registration numbers. Verify warnings are displayed appropriately. Test that users can still submit the form despite duplicate warnings. Verify debounced checking works correctly during form input."
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "title": "Implement people management with approval integration",
+        "description": "Create people management system that only allows adding through approval process",
+        "details": "1. Remove direct person creation UI elements\n2. Create approval-based person creation flow\n3. Implement skill stack management with PostgreSQL arrays\n4. Add salary encryption using Supabase Vault\n5. Create person search with skill matching\n6. Implement active/inactive status management\n7. Add person history tracking\n8. Create bulk import via approval system",
+        "testStrategy": "Verify person creation only works through approval. Test skill stack filtering works correctly. Verify salary data is encrypted. Test permission updates reflect immediately in UI.",
+        "priority": "medium",
+        "dependencies": [
+          6
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 9,
+        "title": "Build project management system with milestones",
+        "description": "Implement complete project management with contract integration and milestone tracking",
+        "details": "1. Create project CRUD operations with Supabase\n2. Implement milestone management with payment tracking\n3. Create project timeline visualization using recharts@2.15.4\n4. Add work item assignment system\n5. Implement project status workflow\n6. Create project templates feature\n7. Add project duplication functionality\n8. Implement project archival system",
+        "testStrategy": "Test project creation with all required fields. Verify milestone calculations are accurate. Test work item assignments update correctly. Verify project status transitions follow business rules.",
+        "priority": "high",
+        "dependencies": [
+          7,
+          8
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 10,
+        "title": "Develop work item and task management features",
+        "description": "Create comprehensive work item system with assignment, tracking, and reporting",
+        "details": "1. Implement work item CRUD with validation\n2. Create assignment workflow with notifications\n3. Add workload percentage validation (max 100% per person)\n4. Implement status tracking (예정됨/진행중/완료됨/지연됨)\n5. Create actual hours recording system\n6. Add work item templates\n7. Implement bulk work item operations\n8. Create Gantt chart visualization",
+        "testStrategy": "Test work item creation and assignment. Verify workload calculations prevent over-allocation. Test status transitions update correctly. Verify actual hours aggregate properly for cost calculations.",
+        "priority": "medium",
+        "dependencies": [
+          9
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 11,
+        "title": "Implement audit logging system",
+        "description": "Create comprehensive audit trail for all system changes with PostgreSQL triggers",
+        "details": "1. Create PostgreSQL trigger functions for audit logging\n2. Implement audit log table with JSONB diff storage\n3. Create audit log viewer with filtering\n4. Add audit log export functionality\n5. Implement audit log retention policies\n6. Create audit reports generation\n7. Add compliance reporting features\n8. Implement audit log search with full-text search",
+        "testStrategy": "Verify all entity changes create audit logs. Test diff calculation captures all field changes. Verify audit logs are immutable. Test retention policies clean up old logs correctly.",
+        "priority": "medium",
+        "dependencies": [
+          5
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 12,
+        "title": "Create dashboard with real-time KPI updates",
+        "description": "Build manager dashboard with live metrics and payment calendar using Supabase Realtime",
+        "details": "1. Implement real-time KPI calculations with Supabase views\n2. Create payment calendar with drag-drop using @dnd-kit/sortable@8.0.0\n3. Add settlement list with filtering\n4. Implement dashboard customization\n5. Create dashboard widgets system\n6. Add export functionality for reports\n7. Implement dashboard sharing features\n8. Create mobile-responsive dashboard layout",
+        "testStrategy": "Test KPI calculations update in real-time. Verify payment calendar displays correct data. Test settlement calculations match expected values. Verify dashboard performs well with large datasets.",
+        "priority": "high",
+        "dependencies": [
+          9,
+          10
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 13,
+        "title": "Build personal work management interface",
+        "description": "Create personal task view with time tracking and calendar integration",
+        "details": "1. Create personal work dashboard with assigned tasks\n2. Implement time entry system with validation\n3. Add calendar view using react-big-calendar@1.15.0\n4. Create work status reporting\n5. Implement work notes and documentation\n6. Add time tracking reminders\n7. Create personal productivity analytics\n8. Implement work handover features",
+        "testStrategy": "Test personal work view shows only authorized tasks. Verify time entries calculate correctly. Test calendar integration displays accurate schedules. Verify productivity metrics are accurate.",
+        "priority": "medium",
+        "dependencies": [
+          10
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 14,
+        "title": "Implement system settings and configuration",
+        "description": "Create settings management for project types, work days, and system preferences",
+        "status": "done",
+        "dependencies": [
+          6
+        ],
+        "priority": "low",
+        "details": "1. Create settings API with proper authorization\n2. Implement project type management UI\n3. Add work day calendar configuration\n4. Create system preference management\n5. Implement settings backup/restore\n6. Add settings audit trail\n7. Create settings templates\n8. Implement multi-tenant settings isolation",
+        "testStrategy": "Test settings changes reflect immediately in UI. Verify only authorized users can modify settings. Test backup/restore functionality preserves all settings. Verify settings isolation between tenants.",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create Settings API routes with authorization",
+            "description": "Implement GET and PUT API routes for settings with proper authorization checks",
+            "dependencies": [],
+            "details": "Create API routes in app/api/settings/route.ts with GET and PUT methods. Implement authorization checks using the permission system from Task 6. Ensure only users with appropriate permissions can modify settings. Use the existing fetchSettings and updateSettingsRow functions from lib/supabase/repositories.ts as a base.",
+            "status": "done",
+            "testStrategy": "Test API routes with different user permission levels. Verify unauthorized users cannot modify settings. Test all settings fields are properly retrieved and updated."
+          },
+          {
+            "id": 2,
+            "title": "Develop useSettingsQuery hook with React Query",
+            "description": "Create a custom hook for fetching and updating settings using React Query",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement useSettingsQuery hook in lib/hooks/ that uses React Query to fetch settings data from the API. Include functions for updating settings. Implement proper caching and invalidation strategies. Add error handling and loading states. Ensure the hook provides a clean interface for components to access settings data.",
+            "status": "done",
+            "testStrategy": "Test hook fetches data correctly. Verify updates trigger proper cache invalidation. Test error handling and loading states work as expected."
+          },
+          {
+            "id": 3,
+            "title": "Migrate Settings page to use API",
+            "description": "Update the Settings page to use the new API instead of direct Supabase access",
+            "dependencies": [
+              2
+            ],
+            "details": "Refactor the existing Settings page (app/(dashboard)/settings/page.tsx) to use the useSettingsQuery hook instead of useStore(). Ensure all settings changes are saved through the API. Maintain the existing UI functionality for managing projectTypes, devModes, tags, workHoursPerDay, and workDaysThisMonth. Add form validation and error handling.\n<info added on 2025-11-11T02:47:29.452Z>\n## Current Status\n\n### Completed\n- Settings page UI is fully implemented\n- Management of projectTypes, devModes, tags, workHoursPerDay, workDaysThisMonth\n- WorkDayCalendar component is in place\n- All CRUD functionality UI is implemented\n\n### Pending\n- Settings page currently uses useStore() (line 15: `const { settings, store } = useStore()`)\n- Direct calls to store.updateSettings() (lines 32, 41, 63, 72, 94, 103, 124, 132)\n- Direct Supabase access instead of API-based storage\n\n## Required Changes\n1. Replace useStore() with useSettingsQuery hook\n2. Replace all store.updateSettings() calls with the update function from useSettingsQuery\n3. Transition to API-based storage instead of direct Supabase access\n4. Implement form validation and error handling for all settings updates\n</info added on 2025-11-11T02:47:29.452Z>",
+            "status": "done",
+            "testStrategy": "Test all settings fields can be viewed and edited. Verify form validation prevents invalid inputs. Test error handling displays appropriate messages."
+          },
+          {
+            "id": 4,
+            "title": "Update People management pages to use useSettingsQuery",
+            "description": "Migrate all People management pages from useStore() to useSettingsQuery for settings access",
+            "dependencies": [
+              2
+            ],
+            "details": "Refactor the following pages to use useSettingsQuery instead of useStore() for settings access:\n- app/(dashboard)/people/page.tsx\n- app/(dashboard)/projects/page.tsx\n- app/(dashboard)/contracts/page.tsx\n- app/(dashboard)/personal-work/page.tsx\n- app/(dashboard)/dashboard/page.tsx\nUpdate components/people/work-item-assignment-dialog.tsx to receive settings from useSettingsQuery for hourlyRate calculations. Ensure all calculations using workHoursPerDay and workDaysThisMonth are updated.\n<info added on 2025-11-11T02:47:38.414Z>\nCurrent status check:\n\n✅ Completed parts:\n- Project type management UI is already fully implemented\n- app/(dashboard)/settings/page.tsx has projectTypes add/delete UI\n- Duplicate validation logic is implemented (line 24)\n- Badge display and deletion functionality is implemented (line 190-202)\n\nThis subtask is already completed.\nThe UI is fully implemented and only needs API integration (which will be handled in subtask 14.3).\n</info added on 2025-11-11T02:47:38.414Z>\n<info added on 2025-11-11T02:48:05.717Z>\nCurrent status:\n- People management pages currently use useStore() for settings access:\n  - app/(dashboard)/people/page.tsx (line 28)\n  - app/(dashboard)/projects/page.tsx (line 22)\n  - app/(dashboard)/contracts/page.tsx (line 22)\n  - app/(dashboard)/personal-work/page.tsx (line 18)\n  - app/(dashboard)/dashboard/page.tsx (line 17)\n- components/people/work-item-assignment-dialog.tsx receives settings via props and uses workHoursPerDay for hourlyRate calculations (line 66)\n\nRequired changes:\n1. Refactor all listed pages to replace useStore() with useSettingsQuery() for settings access\n2. Modify parent components that use work-item-assignment-dialog.tsx to fetch settings via useSettingsQuery() and pass them as props\n3. Ensure all calculations using workHoursPerDay and workDaysThisMonth are properly updated throughout the codebase\n</info added on 2025-11-11T02:48:05.717Z>",
+            "status": "done",
+            "testStrategy": "Test hourlyRate calculations are correct with the new implementation. Verify all People management features work correctly with the new settings approach. Test edge cases with different settings values."
+          },
+          {
+            "id": 5,
+            "title": "Implement real-time settings updates",
+            "description": "Add real-time updates when settings are changed by other users",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Implement real-time updates using Supabase's realtime functionality. Subscribe to settings changes in the useSettingsQuery hook. Update the UI immediately when settings are changed by other users. Add notifications for important settings changes. Ensure real-time updates work across multiple browser sessions.\n<info added on 2025-11-11T02:47:43.773Z>\n## Status Update: Work Day Calendar Implementation\n\nThe Work Day Calendar feature has been fully implemented:\n- WorkDayCalendar component is complete and functional (components/settings/work-day-calendar.tsx)\n- Successfully integrated into the Settings page (line 166)\n- All planned UI features are working:\n  - Monthly calendar view\n  - Weekday selection functionality\n  - Bulk selection capability\n- The workDaysThisMonth setting is properly implemented (line 131-133)\n\nThis subtask can be marked as complete. The UI implementation is finished, and the API integration was handled separately in subtask 14.3.\n</info added on 2025-11-11T02:47:43.773Z>\n<info added on 2025-11-11T02:48:11.154Z>\n## Status Update: Real-time Settings Implementation\n\n**Current Status:**\n- Real-time settings updates have not yet been implemented\n- The useSettingsQuery hook does not exist, so there is no real-time subscription functionality\n\n**Required Work:**\n- Add Supabase Realtime subscription to the useSettingsQuery hook\n- Implement automatic UI updates when Settings table changes\n- Test real-time synchronization across multiple browser sessions\n</info added on 2025-11-11T02:48:11.154Z>",
+            "status": "done",
+            "testStrategy": "Test settings changes in one browser are reflected in another. Verify notifications appear for important settings changes. Test performance with multiple simultaneous users."
+          },
+          {
+            "id": 6,
+            "title": "Implement settings audit logging",
+            "description": "Add audit logging for all settings changes using the audit system from Task 11",
+            "dependencies": [
+              1,
+              3
+            ],
+            "details": "Integrate with the audit logging system from Task 11 to record all settings changes made through the API. Extend the existing audit logging in SupabaseStore to ensure API-based changes are also logged. Log the user who made the change, the timestamp, and the before/after values. Implement a settings history viewer in the UI.",
+            "status": "done",
+            "testStrategy": "Test audit logs are created for all settings changes made through the API. Verify logs contain accurate before/after values. Test settings history viewer displays changes correctly."
+          }
+        ]
+      },
+      {
+        "id": 15,
+        "title": "Add advanced search and filtering capabilities",
+        "description": "Implement comprehensive search across all entities using PostgreSQL full-text search",
+        "details": "1. Set up PostgreSQL full-text search indexes\n2. Create global search API endpoint\n3. Implement search UI with autocomplete using cmdk\n4. Add advanced filter builder\n5. Create saved search functionality\n6. Implement search analytics\n7. Add search result ranking optimization\n8. Create search API rate limiting",
+        "testStrategy": "Test search returns relevant results across all entities. Verify search performance with large datasets. Test saved searches persist correctly. Verify rate limiting prevents abuse.",
+        "priority": "low",
+        "dependencies": [
+          7,
+          8,
+          9
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 16,
+        "title": "Implement data import/export functionality",
+        "description": "Create comprehensive data import/export system for migrations and backups",
+        "details": "1. Create CSV/Excel export for all entities using xlsx@0.18.5\n2. Implement CSV import with validation\n3. Add data mapping UI for imports\n4. Create backup scheduling system\n5. Implement incremental backups\n6. Add data transformation rules\n7. Create import history tracking\n8. Implement rollback functionality",
+        "testStrategy": "Test export generates valid files with all data. Verify import validates and rejects invalid data. Test backup/restore maintains data integrity. Verify rollback successfully reverts imports.",
+        "priority": "low",
+        "dependencies": [
+          14
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 17,
+        "title": "Add performance monitoring and optimization",
+        "description": "Implement monitoring, caching, and performance optimizations for production readiness",
+        "details": "1. Set up Vercel Analytics and monitoring\n2. Implement Redis caching for frequently accessed data\n3. Add database query optimization with explain analyze\n4. Create performance dashboard\n5. Implement lazy loading for large datasets\n6. Add image optimization with next/image\n7. Create API response caching\n8. Implement database connection pooling with pgBouncer",
+        "testStrategy": "Test page load times meet 2-second requirement. Verify caching reduces database queries. Test system handles 100 concurrent users. Verify monitoring captures all critical metrics.",
+        "priority": "medium",
+        "dependencies": [
+          12,
+          13
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 18,
+        "title": "Implement comprehensive testing and documentation",
+        "description": "Create full test coverage and documentation for maintenance and onboarding",
+        "details": "1. Set up Jest and React Testing Library for unit tests\n2. Create Playwright tests for E2E scenarios\n3. Implement API testing with Supertest\n4. Add Storybook for component documentation\n5. Create user manual with Docusaurus\n6. Implement API documentation with OpenAPI\n7. Add inline code documentation\n8. Create video tutorials for key features",
+        "testStrategy": "Achieve 80% code coverage with unit tests. Verify all critical user paths have E2E tests. Test documentation is accurate and complete. Verify API documentation matches implementation.",
+        "priority": "low",
+        "dependencies": [
+          15,
+          16,
+          17
+        ],
+        "status": "pending",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "created": "2025-11-09T04:21:00.440Z",
+      "updated": "2025-11-11T03:15:04.300Z",
+      "description": "Tasks for master context"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# Task ID: 9
+# Title: Build project management system with milestones
+# Status: pending
+# Dependencies: 7, 8
+# Priority: high
+# Description: Implement complete project management with contract integration and milestone tracking
+# Details:
+1. Create project CRUD operations with Supabase
+2. Implement milestone management with payment tracking
+3. Create project timeline visualization using recharts@2.15.4
+4. Add work item assignment system
+5. Implement project status workflow
+6. Create project templates feature
+7. Add project duplication functionality
+8. Implement project archival system
+
+# Test Strategy:
+Test project creation with all required fields. Verify milestone calculations are accurate. Test work item assignments update correctly. Verify project status transitions follow business rules.
