@@ -22,18 +22,22 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { format } from "date-fns"
 import { useState, useEffect } from "react"
 import type { Milestone, Project } from "@/lib/types"
-import { useStore } from "@/lib/hooks/use-store"
+import { useUpdateMilestone, useDeleteMilestone } from "@/lib/hooks/api/use-milestones"
+import { useToast } from "@/hooks/use-toast"
 
 interface PaymentDrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  payment?: Milestone & { projectId: string; projectName: string }
+  payment?: Milestone & { projectId: string; projectName: string; contractId?: string }
   projects: Project[]
   mode: "create" | "edit"
+  contractId?: string // For milestone API integration
 }
 
-export function PaymentDrawer({ open, onOpenChange, payment, projects, mode }: PaymentDrawerProps) {
-  const { updateProject } = useStore()
+export function PaymentDrawer({ open, onOpenChange, payment, projects, mode, contractId }: PaymentDrawerProps) {
+  const { toast } = useToast()
+  const updateMilestone = useUpdateMilestone()
+  const deleteMilestone = useDeleteMilestone()
   const [entryMode, setEntryMode] = useState<"manual" | "milestone">("manual")
   const [selectedProjectForMilestone, setSelectedProjectForMilestone] = useState<string>("")
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<string>("")
@@ -99,39 +103,62 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode }: P
     })
   }
 
-  const handleSave = () => {
-    const project = projects.find((p) => p.id === formData.projectId)
-    if (!project) return
-
-    const finalAmount = formData.paid ? formData.actualAmount : formData.amount
-
-    const newMilestone: Milestone = {
-      id: payment?.id || `milestone-${Date.now()}`,
-      kind: formData.kind,
-      amount: finalAmount,
-      dueDate: formData.dueDate,
-      paid: formData.paid,
-      paidDate: formData.paidDate,
-      memo: formData.memo,
+  const handleSave = async () => {
+    if (!payment?.id || !contractId) {
+      toast({
+        title: "오류",
+        description: "마일스톤 정보가 없습니다.",
+        variant: "destructive",
+      })
+      return
     }
 
-    const updatedMilestones =
-      mode === "edit"
-        ? project.milestones.map((m) => (m.id === payment?.id ? newMilestone : m))
-        : [...project.milestones, newMilestone]
+    try {
+      const finalAmount = formData.paid ? formData.actualAmount : formData.amount
 
-    updateProject(project.id, { milestones: updatedMilestones })
-    onOpenChange(false)
+      await updateMilestone.mutateAsync({
+        id: payment.id,
+        updates: {
+          kind: formData.kind,
+          amount: finalAmount,
+          dueDate: formData.dueDate,
+          paid: formData.paid,
+          paidDate: formData.paidDate,
+          memo: formData.memo || undefined,
+        },
+      })
+
+      toast({
+        title: "저장 완료",
+        description: "결제 정보가 업데이트되었습니다.",
+      })
+      onOpenChange(false)
+    } catch (error) {
+      toast({
+        title: "저장 실패",
+        description: error instanceof Error ? error.message : "결제 정보 업데이트에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
-  const handleDelete = () => {
-    if (!payment) return
-    const project = projects.find((p) => p.id === payment.projectId)
-    if (!project) return
+  const handleDelete = async () => {
+    if (!payment?.id) return
 
-    const updatedMilestones = project.milestones.filter((m) => m.id !== payment.id)
-    updateProject(project.id, { milestones: updatedMilestones })
-    onOpenChange(false)
+    try {
+      await deleteMilestone.mutateAsync(payment.id)
+      toast({
+        title: "삭제 완료",
+        description: "결제 정보가 삭제되었습니다.",
+      })
+      onOpenChange(false)
+    } catch (error) {
+      toast({
+        title: "삭제 실패",
+        description: error instanceof Error ? error.message : "결제 정보 삭제에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const selectedProject = projects.find((p) => p.id === selectedProjectForMilestone)
@@ -141,11 +168,15 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode }: P
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{mode === "create" ? "Add Payment" : "Edit Payment"}</DialogTitle>
+          <DialogTitle>Edit Payment</DialogTitle>
           <DialogDescription>Enter payment information</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
+          {mode === "edit" && payment && (
+            <p className="text-sm text-muted-foreground">Project and Type is already selected</p>
+          )}
+
           {mode === "create" && (
             <div className="space-y-2">
               <Label>Entry Mode</Label>
@@ -223,7 +254,7 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode }: P
 
           {(entryMode === "manual" || selectedMilestoneId || mode === "edit") && (
             <>
-              {entryMode === "manual" && (
+              {mode === "create" && entryMode === "manual" && (
                 <div className="space-y-2">
                   <Label>Project</Label>
                   <ProjectCombobox
@@ -236,20 +267,22 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode }: P
                 </div>
               )}
 
-              {/* Payment Type */}
-              <div className="space-y-2">
-                <Label>Type</Label>
-                <Select value={formData.kind} onValueChange={(v: any) => setFormData({ ...formData, kind: v })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="선금">Down Payment</SelectItem>
-                    <SelectItem value="중도금">Interim Payment</SelectItem>
-                    <SelectItem value="잔금">Final Payment</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              {/* Payment Type - Only show in create mode */}
+              {mode === "create" && (
+                <div className="space-y-2">
+                  <Label>Type</Label>
+                  <Select value={formData.kind} onValueChange={(v: any) => setFormData({ ...formData, kind: v })}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="선금">Down Payment</SelectItem>
+                      <SelectItem value="중도금">Interim Payment</SelectItem>
+                      <SelectItem value="잔금">Final Payment</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="flex items-center justify-between">
                 <Label htmlFor="paid-status">Payment Completed</Label>
@@ -353,7 +386,7 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode }: P
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={!formData.projectId}>
+          <Button onClick={handleSave} disabled={mode === "edit" && !payment?.id}>
             Save
           </Button>
         </DialogFooter>

@@ -8,11 +8,31 @@ export function useStore() {
   const store = getSupabaseStore()
 
   useEffect(() => {
+    if (!store) return
     const unsubscribe = store.subscribe(() => {
       setTick((t) => t + 1)
     })
     return unsubscribe
   }, [store])
+
+  if (!store) {
+    return {
+      companies: [],
+      people: [],
+      contracts: [],
+      projects: [],
+      auditLogs: [],
+      settings: {
+        projectTypes: [],
+        devModes: [],
+        tags: [],
+        workHoursPerDay: 8,
+        workDaysThisMonth: [],
+      },
+      timeEntries: [],
+      store: null,
+    }
+  }
 
   return {
     companies: store.companies,

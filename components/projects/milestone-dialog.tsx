@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { Textarea } from "@/components/ui/textarea"
 import type { Milestone } from "@/lib/types"
 
 interface MilestoneDialogProps {
@@ -24,6 +25,8 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: Mil
     amount: milestone?.amount || 0,
     dueDate: milestone?.dueDate ? new Date(milestone.dueDate).toISOString().split("T")[0] : "",
     paid: milestone?.paid || false,
+    paidDate: milestone?.paidDate ? new Date(milestone.paidDate).toISOString().split("T")[0] : "",
+    memo: milestone?.memo ?? "",
   })
 
   useEffect(() => {
@@ -31,8 +34,10 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: Mil
       setFormData({
         kind: milestone.kind,
         amount: milestone.amount,
-        dueDate: new Date(milestone.dueDate).toISOString().split("T")[0],
+        dueDate: milestone.dueDate ? new Date(milestone.dueDate).toISOString().split("T")[0] : "",
         paid: milestone.paid,
+        paidDate: milestone.paidDate ? new Date(milestone.paidDate).toISOString().split("T")[0] : "",
+        memo: milestone.memo ?? "",
       })
     } else {
       setFormData({
@@ -40,6 +45,8 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: Mil
         amount: 0,
         dueDate: "",
         paid: false,
+        paidDate: "",
+        memo: "",
       })
     }
   }, [milestone, open])
@@ -49,6 +56,8 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: Mil
     const milestoneData = {
       ...formData,
       dueDate: new Date(formData.dueDate),
+      paidDate: formData.paid ? (formData.paidDate ? new Date(formData.paidDate) : new Date()) : undefined,
+      memo: formData.memo?.trim() || undefined,
       ...(milestone ? { id: milestone.id } : {}),
     }
     onSubmit(milestoneData as Milestone)
@@ -104,6 +113,29 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: Mil
               id="paid"
               checked={formData.paid}
               onCheckedChange={(checked) => setFormData({ ...formData, paid: checked })}
+            />
+          </div>
+
+          {formData.paid && (
+            <div className="space-y-2">
+              <Label htmlFor="paidDate">입금일</Label>
+              <Input
+                id="paidDate"
+                type="date"
+                value={formData.paidDate}
+                onChange={(e) => setFormData({ ...formData, paidDate: e.target.value })}
+              />
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="memo">메모</Label>
+            <Textarea
+              id="memo"
+              rows={3}
+              value={formData.memo}
+              onChange={(e) => setFormData({ ...formData, memo: e.target.value })}
+              placeholder="마일스톤 관련 메모를 입력해주세요."
             />
           </div>
 

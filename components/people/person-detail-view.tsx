@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,7 @@ import type { Person, Project, WorkItem, Settings } from "@/lib/types"
 import { formatCurrency, formatDateTime } from "@/lib/utils/format"
 import { useToast } from "@/hooks/use-toast"
 import { WorkItemAssignmentDialog } from "./work-item-assignment-dialog"
+import { useCreateWorkItem, useDeleteWorkItem, useUpdateWorkItem } from "@/lib/hooks/api/use-work-items"
 
 interface PersonDetailViewProps {
   person: Person
@@ -48,6 +49,16 @@ export function PersonDetailView({
   const [selectedProjectId, setSelectedProjectId] = useState<string>("")
   const [workItemDialogOpen, setWorkItemDialogOpen] = useState(false)
   const [editingWorkItem, setEditingWorkItem] = useState<{ projectId: string; workItem: WorkItem } | null>(null)
+  const createWorkItemMutation = useCreateWorkItem()
+  const updateWorkItemMutation = useUpdateWorkItem()
+  const deleteWorkItemMutation = useDeleteWorkItem()
+  const aggregatedAssignments = useMemo(
+    () =>
+      projects.flatMap((project) =>
+        (project.workItems || []).map((item) => ({ ...item, projectId: item.projectId ?? project.id })),
+      ),
+    [projects],
+  )
 
   const [formData, setFormData] = useState({
     name: person.name,
@@ -148,42 +159,49 @@ export function PersonDetailView({
     setIsEditing(false)
   }
 
-  const handleSaveWorkItem = (projectId: string, workItemData: Omit<WorkItem, "id"> | WorkItem) => {
-    const project = projects.find((p) => p.id === projectId)
-    if (!project) return
-
-    let updatedWorkItems: WorkItem[]
-
-    if ("id" in workItemData) {
-      // Update existing work item
-      updatedWorkItems = project.workItems.map((item) => (item.id === workItemData.id ? workItemData : item))
-    } else {
-      // Add new work item at the top
-      const newWorkItem: WorkItem = {
-        ...workItemData,
-        id: `work-${Date.now()}-${Math.random()}`,
+  const handleSaveWorkItem = async (projectId: string, workItemData: Omit<WorkItem, "id"> | WorkItem) => {
+    try {
+      if ("id" in workItemData) {
+        await updateWorkItemMutation.mutateAsync({
+          projectId,
+          workItemId: workItemData.id,
+          updates: workItemData,
+        })
+      } else {
+        await createWorkItemMutation.mutateAsync({
+          projectId,
+          workItem: workItemData,
+        })
       }
-      updatedWorkItems = [newWorkItem, ...project.workItems]
+      setEditingWorkItem(null)
+      toast({
+        title: "저장 완료",
+        description: "작업 항목이 저장되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "저장 실패",
+        description: error instanceof Error ? error.message : "작업 항목 저장에 실패했습니다.",
+        variant: "destructive",
+      })
+      throw error instanceof Error ? error : new Error("작업 항목 저장에 실패했습니다.")
     }
-
-    onUpdateProject(projectId, { workItems: updatedWorkItems })
-    setEditingWorkItem(null)
-    toast({
-      title: "저장 완료",
-      description: "작업 항목이 저장되었습니다.",
-    })
   }
 
-  const handleDeleteWorkItem = (projectId: string, workItemId: string) => {
-    const project = projects.find((p) => p.id === projectId)
-    if (!project) return
-
-    const updatedWorkItems = project.workItems.filter((item) => item.id !== workItemId)
-    onUpdateProject(projectId, { workItems: updatedWorkItems })
-    toast({
-      title: "삭제 완료",
-      description: "작업 항목이 삭제되었습니다.",
-    })
+  const handleDeleteWorkItem = async (projectId: string, workItemId: string) => {
+    try {
+      await deleteWorkItemMutation.mutateAsync({ projectId, workItemId })
+      toast({
+        title: "삭제 완료",
+        description: "작업 항목이 삭제되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "삭제 실패",
+        description: error instanceof Error ? error.message : "작업 항목 삭제에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const permissionConfig = [
@@ -625,7 +643,7 @@ export function PersonDetailView({
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleDeleteWorkItem(project.id, workItem.id)}
+                              onClick={() => void handleDeleteWorkItem(project.id, workItem.id)}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -669,6 +687,7 @@ export function PersonDetailView({
         person={person}
         settings={settings}
         workItem={editingWorkItem?.workItem}
+        existingAssignments={aggregatedAssignments}
         onSave={handleSaveWorkItem}
       />
     </div>

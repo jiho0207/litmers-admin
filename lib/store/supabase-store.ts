@@ -5,13 +5,16 @@ import {
   createPerson,
   createProject,
   createTimeEntry,
+  createWorkItem as createWorkItemRepo,
   deleteCompany as deleteCompanyRepo,
   deleteContract as deleteContractRepo,
   deletePerson as deletePersonRepo,
   deleteProject as deleteProjectRepo,
   deleteTimeEntry as deleteTimeEntryRepo,
+  deleteWorkItem as deleteWorkItemRepo,
   fetchCompanies,
   fetchContracts,
+  fetchAllTimeEntries,
   fetchPeople,
   fetchProjects,
   fetchSettings,
@@ -23,6 +26,7 @@ import {
   updateProject as updateProjectRepo,
   updateSettingsRow,
   updateTimeEntry as updateTimeEntryRepo,
+  updateWorkItem as updateWorkItemRepo,
 } from "@/lib/supabase/repositories"
 import type { Database } from "@/lib/supabase/types.gen"
 import type {
@@ -65,6 +69,9 @@ export interface IDataStore {
   addProject(project: Project, actor?: string): Promise<void>
   updateProject(id: string, updates: Partial<Project>, actor?: string): Promise<void>
   deleteProject(id: string, actor?: string): Promise<void>
+  addWorkItem(projectId: string, workItem: Omit<WorkItem, "id"> | WorkItem, actor?: string): Promise<void>
+  updateWorkItem(projectId: string, workItemId: string, updates: Partial<WorkItem>, actor?: string): Promise<void>
+  deleteWorkItem(projectId: string, workItemId: string, actor?: string): Promise<void>
 
   updateSettings(updates: Partial<Settings>, actor?: string): Promise<void>
 
@@ -119,6 +126,7 @@ export class SupabaseStore implements IDataStore {
       this.refreshProjects(),
       this.refreshContracts(),
       this.refreshSettings(),
+      this.refreshTimeEntries(),
     ])
     this.setupRealtime()
   }
@@ -129,6 +137,8 @@ export class SupabaseStore implements IDataStore {
       { name: "people", refresh: () => this.refreshPeople() },
       { name: "projects", refresh: () => this.refreshProjects() },
       { name: "contracts", refresh: () => this.refreshContracts() },
+      { name: "work_items", refresh: () => this.refreshProjects() },
+      { name: "time_entries", refresh: () => this.refreshTimeEntries() },
     ]
 
     this.channels = tables.map(({ name, refresh }) =>
@@ -167,6 +177,11 @@ export class SupabaseStore implements IDataStore {
       this.settings = next
       this.notify()
     }
+  }
+
+  private async refreshTimeEntries() {
+    this.timeEntries = await fetchAllTimeEntries()
+    this.notify()
   }
 
   private generateAuditMessage(
@@ -275,6 +290,25 @@ export class SupabaseStore implements IDataStore {
     await this.refreshProjects()
   }
 
+  async addWorkItem(projectId: string, workItem: Omit<WorkItem, "id"> | WorkItem, actor = "system") {
+    const payload = "id" in workItem ? workItem : { ...workItem, id: crypto.randomUUID() }
+    await createWorkItemRepo(projectId, { ...payload, projectId })
+    await this.createAuditLog("WorkItem", payload.id, "CREATE", actor)
+    await this.refreshProjects()
+  }
+
+  async updateWorkItem(projectId: string, workItemId: string, updates: Partial<WorkItem>, actor = "system") {
+    await updateWorkItemRepo(workItemId, { ...updates, projectId })
+    await this.createAuditLog("WorkItem", workItemId, "UPDATE", actor, [])
+    await this.refreshProjects()
+  }
+
+  async deleteWorkItem(projectId: string, workItemId: string, actor = "system") {
+    await deleteWorkItemRepo(workItemId)
+    await this.createAuditLog("WorkItem", workItemId, "DELETE", actor)
+    await this.refreshProjects()
+  }
+
   async updateSettings(updates: Partial<Settings>, actor = "system") {
     await updateSettingsRow(updates)
     await this.createAuditLog("Setting", "global", "UPDATE", actor, [])
@@ -282,19 +316,22 @@ export class SupabaseStore implements IDataStore {
   }
 
   async addTimeEntry(entry: TimeEntry, actor = "system") {
-    await createTimeEntry(entry)
+    const created = await createTimeEntry(entry)
+    this.timeEntries = [created, ...this.timeEntries.filter((t) => t.id !== created.id)]
     await this.createAuditLog("WorkItem", entry.workItemId, "CREATE", actor)
     this.notify()
   }
 
   async updateTimeEntry(id: string, updates: Partial<TimeEntry>, actor = "system") {
-    await updateTimeEntryRepo(id, updates)
+    const updated = await updateTimeEntryRepo(id, updates)
+    this.timeEntries = this.timeEntries.map((entry) => (entry.id === updated.id ? updated : entry))
     await this.createAuditLog("WorkItem", id, "UPDATE", actor, [])
     this.notify()
   }
 
   async deleteTimeEntry(id: string, actor = "system") {
     await deleteTimeEntryRepo(id)
+    this.timeEntries = this.timeEntries.filter((entry) => entry.id !== id)
     await this.createAuditLog("WorkItem", id, "DELETE", actor)
     this.notify()
   }

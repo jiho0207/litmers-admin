@@ -445,7 +445,7 @@ export function seedData() {
 
       const project: Project = {
         id: `project-${i + 1}`,
-        contractId: contract.id,
+        contractIds: [contract.id], // Changed from contractId to contractIds array
         name: contract.projectName,
         status: i < 5 ? "완료" : i < 15 ? "진행" : "계획",
         salesOwnerId: contract.salesOwnerId,

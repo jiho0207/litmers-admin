@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Card } from "@/components/ui/card"
 import { Plus, Pencil, Trash2, ArrowLeft } from "lucide-react"
 import type { Project, WorkItem, Contract, Milestone, Settings } from "@/lib/types"
 import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils/format"
@@ -13,9 +14,23 @@ import { useToast } from "@/hooks/use-toast"
 import { WorkItemDialog } from "./work-item-dialog"
 import { PaymentDrawer } from "@/components/dashboard/payment-drawer"
 import { ProjectCostVisualization } from "./project-cost-visualization"
+import { MilestoneDialog } from "@/components/projects/milestone-dialog"
+import { useMilestonesQuery, useCreateMilestone, useUpdateMilestone, useDeleteMilestone } from "@/lib/hooks/api/use-milestones"
+import { useCreateWorkItem, useDeleteWorkItem, useUpdateWorkItem } from "@/lib/hooks/api/use-work-items"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ProjectDetailViewProps {
   project: Project
+  allProjects: Project[]
   contracts: Contract[]
   people: Array<{ id: string; name: string; role: string; annualSalary?: number }>
   settings: Settings
@@ -32,6 +47,7 @@ interface ProjectDetailViewProps {
 
 export function ProjectDetailView({
   project,
+  allProjects,
   contracts,
   people,
   settings,
@@ -48,37 +64,114 @@ export function ProjectDetailView({
     (Milestone & { projectId: string; projectName: string }) | undefined
   >()
   const [paymentMode, setPaymentMode] = useState<"create" | "edit">("create")
+  const [milestoneDialogOpen, setMilestoneDialogOpen] = useState(false)
+  const [editingMilestone, setEditingMilestone] = useState<Milestone | undefined>()
+  const [deleteMilestoneDialogOpen, setDeleteMilestoneDialogOpen] = useState(false)
+  const [milestoneToDelete, setMilestoneToDelete] = useState<Milestone | undefined>()
+  const createWorkItemMutation = useCreateWorkItem()
+  const updateWorkItemMutation = useUpdateWorkItem()
+  const deleteWorkItemMutation = useDeleteWorkItem()
+  const globalWorkItems = useMemo(
+    () =>
+      allProjects.flatMap((proj) =>
+        (proj.workItems || []).map((item) => ({ ...item, projectId: item.projectId ?? proj.id })),
+      ),
+    [allProjects],
+  )
 
-  const contract = contracts.find((c) => c.id === project.contractId)
+  const contract = contracts.find((c) => project.contractIds.includes(c.id)) // Changed: contractIds is now an array
 
-  const handleAddWorkItem = (workItemData: Omit<WorkItem, "id">) => {
-    const newWorkItem: WorkItem = {
-      ...workItemData,
-      id: `work-${Date.now()}`,
+  // Fetch milestones using the new hook
+  const { data: milestones = [], isLoading: milestonesLoading } = useMilestonesQuery(contract?.id ?? "", {
+    enabled: !!contract?.id,
+  })
+  const createMilestone = useCreateMilestone()
+  const updateMilestone = useUpdateMilestone()
+  const deleteMilestone = useDeleteMilestone()
+
+  const milestoneSummary = useMemo(() => {
+    if (!milestones?.length) {
+      return { total: 0, paid: 0, outstanding: 0, overdue: 0 }
     }
-    onUpdate(project.id, { workItems: [newWorkItem, ...(project.workItems || [])] })
-    toast({
-      title: "추가 완료",
-      description: "작업 항목이 추가되었습니다.",
-    })
+    const total = milestones.reduce((sum, milestone) => sum + milestone.amount, 0)
+    const paid = milestones.filter((milestone) => milestone.paid).reduce((sum, milestone) => sum + milestone.amount, 0)
+    const outstanding = total - paid
+    const overdue = milestones.filter((milestone) => {
+      if (milestone.paid || !milestone.dueDate) return false
+      const due = new Date(milestone.dueDate)
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      return due < today
+    }).length
+    return { total, paid, outstanding, overdue }
+  }, [milestones])
+
+  const handleAddWorkItem = async (workItemData: Omit<WorkItem, "id">) => {
+    try {
+      await createWorkItemMutation.mutateAsync({ projectId: project.id, workItem: workItemData })
+      toast({
+        title: "추가 완료",
+        description: "작업 항목이 추가되었습니다.",
+      })
+      // React Query will automatically refresh project data via invalidateQueries
+    } catch (error) {
+      toast({
+        title: "추가 실패",
+        description: error instanceof Error ? error.message : "작업 항목 추가에 실패했습니다.",
+        variant: "destructive",
+      })
+      throw error // Re-throw to prevent dialog from closing
+    }
   }
 
-  const handleEditWorkItem = (workItem: WorkItem) => {
-    const updatedWorkItems = (project.workItems || []).map((w) => (w.id === workItem.id ? workItem : w))
-    onUpdate(project.id, { workItems: updatedWorkItems })
-    toast({
-      title: "수정 완료",
-      description: "작업 항목이 수정되었습니다.",
-    })
+  const handleEditWorkItem = async (workItem: WorkItem) => {
+    try {
+      await updateWorkItemMutation.mutateAsync({
+        projectId: project.id,
+        workItemId: workItem.id,
+        updates: workItem,
+      })
+      toast({
+        title: "수정 완료",
+        description: "작업 항목이 수정되었습니다.",
+      })
+      // React Query will automatically refresh project data via invalidateQueries
+    } catch (error) {
+      toast({
+        title: "수정 실패",
+        description: error instanceof Error ? error.message : "작업 항목 수정에 실패했습니다.",
+        variant: "destructive",
+      })
+      throw error // Re-throw to prevent dialog from closing
+    }
   }
 
-  const handleDeleteWorkItem = (workItemId: string) => {
-    const updatedWorkItems = (project.workItems || []).filter((w) => w.id !== workItemId)
-    onUpdate(project.id, { workItems: updatedWorkItems })
-    toast({
-      title: "삭제 완료",
-      description: "작업 항목이 삭제되었습니다.",
-    })
+  const [deleteWorkItemDialogOpen, setDeleteWorkItemDialogOpen] = useState(false)
+  const [workItemToDelete, setWorkItemToDelete] = useState<WorkItem | undefined>()
+
+  const handleDeleteWorkItemClick = (workItem: WorkItem) => {
+    setWorkItemToDelete(workItem)
+    setDeleteWorkItemDialogOpen(true)
+  }
+
+  const handleConfirmDeleteWorkItem = async () => {
+    if (!workItemToDelete) return
+    try {
+      await deleteWorkItemMutation.mutateAsync({ projectId: project.id, workItemId: workItemToDelete.id })
+      toast({
+        title: "삭제 완료",
+        description: "작업 항목이 삭제되었습니다.",
+      })
+      setDeleteWorkItemDialogOpen(false)
+      setWorkItemToDelete(undefined)
+      // React Query will automatically refresh project data via invalidateQueries
+    } catch (error) {
+      toast({
+        title: "삭제 실패",
+        description: error instanceof Error ? error.message : "작업 항목 삭제에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const openEditDialog = (workItem: WorkItem) => {
@@ -91,45 +184,106 @@ export function ProjectDetailView({
     setWorkItemDialogOpen(true)
   }
 
-  const handleDialogSubmit = (workItem: Omit<WorkItem, "id"> | WorkItem) => {
-    if ("id" in workItem) {
-      handleEditWorkItem(workItem)
+  const handleDialogSubmit = async (workItem: Omit<WorkItem, "id"> | WorkItem) => {
+    try {
+      if ("id" in workItem) {
+        await handleEditWorkItem(workItem)
+      } else {
+        await handleAddWorkItem(workItem)
+      }
+      setWorkItemDialogOpen(false)
+    } catch (error) {
+      // Error is already handled in handleAddWorkItem/handleEditWorkItem
+      // Don't close dialog on error
+    }
+  }
+
+  const handleAddMilestone = async (milestoneData: Omit<Milestone, "id">) => {
+    if (!contract) return
+    try {
+      await createMilestone.mutateAsync({ ...milestoneData, contractId: contract.id })
+      toast({
+        title: "추가 완료",
+        description: "마일스톤이 추가되었습니다.",
+      })
+      setMilestoneDialogOpen(false)
+    } catch (error) {
+      toast({
+        title: "추가 실패",
+        description: error instanceof Error ? error.message : "마일스톤 추가에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleEditMilestone = async (milestone: Milestone) => {
+    try {
+      await updateMilestone.mutateAsync({ id: milestone.id, updates: milestone })
+      toast({
+        title: "수정 완료",
+        description: "마일스톤이 수정되었습니다.",
+      })
+      setMilestoneDialogOpen(false)
+    } catch (error) {
+      toast({
+        title: "수정 실패",
+        description: error instanceof Error ? error.message : "마일스톤 수정에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleDeleteMilestoneClick = (milestone: Milestone) => {
+    setMilestoneToDelete(milestone)
+    setDeleteMilestoneDialogOpen(true)
+  }
+
+  const handleConfirmDeleteMilestone = async () => {
+    if (!milestoneToDelete) return
+    try {
+      await deleteMilestone.mutateAsync(milestoneToDelete.id)
+      toast({
+        title: "삭제 완료",
+        description: "마일스톤이 삭제되었습니다.",
+      })
+      setDeleteMilestoneDialogOpen(false)
+      setMilestoneToDelete(undefined)
+    } catch (error) {
+      toast({
+        title: "삭제 실패",
+        description: error instanceof Error ? error.message : "마일스톤 삭제에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const openCreateMilestoneDialog = () => {
+    setEditingMilestone(undefined)
+    setMilestoneDialogOpen(true)
+  }
+
+  const openEditMilestoneDialog = (milestone: Milestone) => {
+    setEditingMilestone(milestone)
+    setMilestoneDialogOpen(true)
+  }
+
+  const handleMilestoneDialogSubmit = (milestone: Omit<Milestone, "id"> | Milestone) => {
+    if ("id" in milestone) {
+      handleEditMilestone(milestone as Milestone)
     } else {
-      handleAddWorkItem(workItem)
+      handleAddMilestone(milestone)
     }
   }
 
-  const handleAddMilestone = (milestoneData: Omit<Milestone, "id">) => {
-    if (!contract) return
-    const newMilestone: Milestone = {
-      ...milestoneData,
-      id: `milestone-${Date.now()}`,
-    }
-    onUpdateContract(contract.id, { milestones: [...(contract.milestones || []), newMilestone] })
-    toast({
-      title: "추가 완료",
-      description: "마일스톤이 추가되었습니다.",
+  const handleMarkMilestonePaid = (milestone: Milestone) => {
+    // "입금처리" 버튼 클릭 시 PaymentDrawer 열기
+    setEditingPayment({
+      ...milestone,
+      projectId: project.id,
+      projectName: project.name,
     })
-  }
-
-  const handleEditMilestone = (milestone: Milestone) => {
-    if (!contract) return
-    const updatedMilestones = (contract.milestones || []).map((m) => (m.id === milestone.id ? milestone : m))
-    onUpdateContract(contract.id, { milestones: updatedMilestones })
-    toast({
-      title: "수정 완료",
-      description: "마일스톤이 수정되었습니다.",
-    })
-  }
-
-  const handleDeleteMilestone = (milestoneId: string) => {
-    if (!contract) return
-    const updatedMilestones = (contract.milestones || []).filter((m) => m.id !== milestoneId)
-    onUpdateContract(contract.id, { milestones: updatedMilestones })
-    toast({
-      title: "삭제 완료",
-      description: "마일스톤이 삭제되었습니다.",
-    })
+    setPaymentMode("edit")
+    setPaymentDrawerOpen(true)
   }
 
   const openEditPaymentDialog = (milestone: Milestone) => {
@@ -150,7 +304,7 @@ export function ProjectDetailView({
 
   const projectLogs = auditLogs.filter((log) => log.message.includes(project.id))
 
-  const totalContractAmount = contract?.milestones?.reduce((sum, m) => sum + m.amount, 0) || 0
+  const totalContractAmount = milestones.reduce((sum, m) => sum + m.amount, 0)
 
   const getHourlyRate = (personId: string): number => {
     const person = people.find((p) => p.id === personId)
@@ -292,8 +446,8 @@ export function ProjectDetailView({
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleDeleteWorkItem(workItem.id)}
-                              className="h-8 w-8"
+                              onClick={() => handleDeleteWorkItemClick(workItem)}
+                              className="h-8 w-8 text-destructive hover:text-destructive"
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -376,63 +530,106 @@ export function ProjectDetailView({
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <Label>마일스톤</Label>
-                  <Button size="sm" onClick={openAddPaymentDialog} className="gap-2">
+                  <Button size="sm" onClick={openCreateMilestoneDialog} className="gap-2">
                     <Plus className="h-4 w-4" />
-                    추가
+                    마일스톤 추가
                   </Button>
                 </div>
-                {!contract.milestones || contract.milestones.length === 0 ? (
+                {milestonesLoading ? (
+                  <p className="text-sm text-muted-foreground">로딩 중...</p>
+                ) : !milestones || milestones.length === 0 ? (
                   <p className="text-sm text-muted-foreground">마일스톤이 없습니다.</p>
                 ) : (
-                  <div className="rounded-lg border border-border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>구분</TableHead>
-                          <TableHead>금액</TableHead>
-                          <TableHead>예정일</TableHead>
-                          <TableHead>입금 상태</TableHead>
-                          <TableHead className="w-[100px]">작업</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {contract.milestones.map((milestone) => (
-                          <TableRow key={milestone.id}>
-                            <TableCell>{milestone.kind}</TableCell>
-                            <TableCell>{formatCurrency(milestone.amount)}</TableCell>
-                            <TableCell>{formatDate(milestone.dueDate)}</TableCell>
-                            <TableCell>
-                              <Badge variant={milestone.paid ? "default" : "secondary"}>
-                                {milestone.paid ? "입금완료" : "미입금"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => openEditPaymentDialog(milestone)}
-                                  className="h-8 w-8"
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleDeleteMilestone(milestone.id)}
-                                  className="h-8 w-8"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
+                  <>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+                      <Card className="p-3">
+                        <p className="text-xs text-muted-foreground">총 금액</p>
+                        <p className="text-base font-semibold">{formatCurrency(milestoneSummary.total)}</p>
+                      </Card>
+                      <Card className="p-3">
+                        <p className="text-xs text-muted-foreground">입금 완료</p>
+                        <p className="text-base font-semibold text-emerald-600">{formatCurrency(milestoneSummary.paid)}</p>
+                      </Card>
+                      <Card className="p-3">
+                        <p className="text-xs text-muted-foreground">미수금</p>
+                        <p className="text-base font-semibold text-amber-600">{formatCurrency(milestoneSummary.outstanding)}</p>
+                      </Card>
+                      <Card className="p-3">
+                        <p className="text-xs text-muted-foreground">지연 마일스톤</p>
+                        <p className="text-base font-semibold text-destructive">{milestoneSummary.overdue}건</p>
+                      </Card>
+                    </div>
+                    <div className="rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>구분</TableHead>
+                            <TableHead>금액</TableHead>
+                            <TableHead>입금 상태</TableHead>
+                            <TableHead>입금 예정일</TableHead>
+                            <TableHead>입금 완료일</TableHead>
+                            <TableHead className="w-[160px]">작업</TableHead>
                           </TableRow>
-                        ))}
+                        </TableHeader>
+                        <TableBody>
+                          {milestones.map((milestone) => (
+                            <TableRow key={milestone.id}>
+                              <TableCell>{milestone.kind}</TableCell>
+                              <TableCell>{formatCurrency(milestone.amount)}</TableCell>
+                              <TableCell>
+                                <Badge variant={milestone.paid ? "default" : "secondary"}>
+                                  {milestone.paid ? "입금완료" : "미입금"}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-col">
+                                  <span>{formatDate(milestone.dueDate)}</span>
+                                  {!milestone.paid && milestone.dueDate && new Date(milestone.dueDate) < new Date() && (
+                                    <span className="text-xs text-destructive">지연</span>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                {milestone.paid && milestone.paidDate ? formatDate(milestone.paidDate) : "-"}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex flex-wrap gap-1">
+                                  {!milestone.paid && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8"
+                                      onClick={() => handleMarkMilestonePaid(milestone)}
+                                    >
+                                      입금처리
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => openEditMilestoneDialog(milestone)}
+                                    className="h-8 w-8"
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleDeleteMilestoneClick(milestone)}
+                                    className="h-8 w-8 text-destructive hover:text-destructive"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          ))}
                       </TableBody>
                     </Table>
                   </div>
+                  </>
                 )}
               </div>
             </div>
@@ -467,6 +664,14 @@ export function ProjectDetailView({
         people={people}
         settings={settings}
         onSubmit={handleDialogSubmit}
+        existingWorkItems={globalWorkItems}
+      />
+
+      <MilestoneDialog
+        open={milestoneDialogOpen}
+        onOpenChange={setMilestoneDialogOpen}
+        milestone={editingMilestone}
+        onSubmit={handleMilestoneDialogSubmit}
       />
 
       <PaymentDrawer
@@ -475,7 +680,63 @@ export function ProjectDetailView({
         payment={editingPayment}
         projects={[project]}
         mode={paymentMode}
+        contractId={contract?.id}
       />
+
+      <AlertDialog open={deleteMilestoneDialogOpen} onOpenChange={setDeleteMilestoneDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>마일스톤을 삭제하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 작업은 되돌릴 수 없습니다. 마일스톤 정보가 영구적으로 삭제됩니다.
+              {milestoneToDelete && (
+                <>
+                  <br />
+                  <br />
+                  <strong>{milestoneToDelete.kind}</strong> ({formatCurrency(milestoneToDelete.amount)})을(를) 정말
+                  삭제하시겠습니까?
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteMilestone}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteWorkItemDialogOpen} onOpenChange={setDeleteWorkItemDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>작업 항목을 삭제하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 작업은 되돌릴 수 없습니다. 작업 항목 정보가 영구적으로 삭제됩니다.
+              {workItemToDelete && (
+                <>
+                  <br />
+                  <br />
+                  <strong>{workItemToDelete.title}</strong> 작업 항목을 정말 삭제하시겠습니까?
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteWorkItem}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

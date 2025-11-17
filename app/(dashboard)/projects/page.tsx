@@ -1,17 +1,18 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { ProjectsList } from "@/components/projects/projects-list"
 import { ProjectDetailView } from "@/components/projects/project-detail-view"
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog"
-import { useProjectsQuery, useCreateProject, useUpdateProject } from "@/lib/hooks/api/use-projects"
+import { useProjectsQuery, useCreateProject, useUpdateProject, useDeleteProject } from "@/lib/hooks/api/use-projects"
 import { useContractsQuery, useCreateContract, useUpdateContract } from "@/lib/hooks/api/use-contracts"
 import { useCompanies, useCreateCompany } from "@/lib/hooks/api/use-companies"
 import { usePeopleQuery } from "@/lib/hooks/api/use-people"
 import { useSettings } from "@/lib/hooks/api/use-settings"
 import { useStore } from "@/lib/hooks/use-store"
+import { useAssignmentNotifications, type AssignmentEvent } from "@/lib/hooks/use-assignment-notifications"
 import type { Project, Contract, Company } from "@/lib/types"
 import { useToast } from "@/hooks/use-toast"
 
@@ -24,24 +25,43 @@ export default function ProjectsPage() {
   const { auditLogs } = useStore() // TODO: Create useAuditLogsQuery hook
   const createProject = useCreateProject()
   const updateProject = useUpdateProject()
+  const deleteProject = useDeleteProject()
   const createContract = useCreateContract()
   const updateContract = useUpdateContract()
   const createCompany = useCreateCompany()
   const { toast } = useToast()
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null)
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingProject, setEditingProject] = useState<Project | null>(null)
+  const assignmentNotificationHandler = useCallback(
+    (event: AssignmentEvent) => {
+      const person = people.find((p) => p.id === event.workItem.assigneeId)
+      const projectName = projects.find((proj) => proj.id === event.workItem.projectId)?.name ?? "프로젝트"
+      const verbMap: Record<AssignmentEvent["type"], string> = {
+        INSERT: "배정되었습니다",
+        UPDATE: "수정되었습니다",
+        DELETE: "삭제되었습니다",
+      }
+      toast({
+        title: "작업 배정 알림",
+        description: `${projectName} · ${event.workItem.title} (${person?.name ?? "담당자"})가 ${verbMap[event.type]}`,
+      })
+    },
+    [people, projects, toast],
+  )
+  useAssignmentNotifications(assignmentNotificationHandler, true)
+  const selectedProject = useMemo(
+    () => (selectedProjectId ? projects.find((project) => project.id === selectedProjectId) ?? null : null),
+    [projects, selectedProjectId],
+  )
 
   const handleRowClick = (project: Project) => {
-    setSelectedProject(project)
+    setSelectedProjectId(project.id)
   }
 
   const handleUpdate = async (projectId: string, updates: Partial<Project>) => {
     try {
-      await updateProject.mutateAsync({ id: projectId, updates })
-      if (selectedProject?.id === projectId) {
-        const updated = projects.find((p) => p.id === projectId)
-        if (updated) setSelectedProject(updated)
-      }
+      const updated = await updateProject.mutateAsync({ id: projectId, updates })
       toast({
         title: "Update Complete",
         description: "Project information has been updated.",
@@ -75,22 +95,39 @@ export default function ProjectsPage() {
       const newContract: Contract = {
         ...contractData,
         id: contractId,
+        projectId: projectId,
+        amount: (contractData.milestones ?? []).reduce((sum, milestone) => sum + milestone.amount, 0),
+        milestones: contractData.milestones ?? [], // Add milestones to contract
         createdAt: new Date(),
         updatedAt: new Date(),
       }
 
       const newProject: Project = {
         id: projectId,
-        contractId: contractId,
+        contractIds: [], // Start with empty array - contract will update this after creation
         name: contractData.projectName,
         status: "진행",
+        salesOwnerId: contractData.salesOwnerId,
+        pmOwnerId: contractData.pmOwnerId,
+        companyId: contractData.companyId,
+        contractType: contractData.contractType,
+        projectTypes: contractData.projectTypes,
+        devModes: contractData.devModes,
+        amount: (contractData.milestones ?? []).reduce((sum, milestone) => sum + milestone.amount, 0),
+        depositDate: contractData.depositDate,
+        startDate: contractData.startDate,
+        expectedEndDate: contractData.expectedEndDate,
+        actualEndDate: contractData.actualEndDate,
+        notes: contractData.notes,
+        milestones: contractData.milestones ?? [],
         workItems: [],
         createdAt: new Date(),
         updatedAt: new Date(),
       }
 
-      await createContract.mutateAsync(newContract)
+      // Create project first with empty contract_ids, then contract (contract will update project's contract_ids)
       await createProject.mutateAsync(newProject)
+      await createContract.mutateAsync(newContract)
 
       toast({
         title: "Registration Complete",
@@ -101,6 +138,129 @@ export default function ProjectsPage() {
       toast({
         title: "Registration Failed",
         description: error instanceof Error ? error.message : "Failed to register project and contract.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  // Helper function to convert Project to Contract data for editing
+  const projectToContractData = (project: Project, contracts: Contract[]): Omit<Contract, "id" | "createdAt" | "updatedAt"> => {
+    const contract = contracts.find((c) => project.contractIds.includes(c.id))
+    if (!contract) {
+      // Fallback to project data if contract not found
+      return {
+        projectId: project.id,
+        projectName: project.name,
+        companyId: project.companyId,
+        salesOwnerId: project.salesOwnerId,
+        pmOwnerId: project.pmOwnerId,
+        contractType: project.contractType,
+        projectTypes: project.projectTypes,
+        devModes: project.devModes,
+        amount: project.amount,
+        depositDate: project.depositDate,
+        startDate: project.startDate,
+        expectedEndDate: project.expectedEndDate,
+        actualEndDate: project.actualEndDate,
+        notes: project.notes,
+        milestones: project.milestones,
+      }
+    }
+    return {
+      projectId: contract.projectId,
+      projectName: contract.projectName,
+      companyId: contract.companyId,
+      salesOwnerId: contract.salesOwnerId,
+      pmOwnerId: contract.pmOwnerId,
+      contractType: contract.contractType,
+      projectTypes: contract.projectTypes,
+      devModes: contract.devModes,
+      amount: contract.amount,
+      depositDate: contract.depositDate,
+      startDate: contract.startDate,
+      expectedEndDate: contract.expectedEndDate,
+      actualEndDate: contract.actualEndDate,
+      notes: contract.notes,
+      milestones: contract.milestones,
+    }
+  }
+
+  const handleEdit = (project: Project) => {
+    setEditingProject(project)
+    setDialogOpen(true)
+  }
+
+  const handleDelete = async (project: Project) => {
+    if (!confirm(`Are you sure you want to delete "${project.name}"? This action cannot be undone.`)) {
+      return
+    }
+
+    try {
+      await deleteProject.mutateAsync(project.id)
+      toast({
+        title: "Delete Complete",
+        description: "Project has been deleted.",
+      })
+      if (selectedProject?.id === project.id) {
+        setSelectedProjectId(null)
+      }
+    } catch (error) {
+      toast({
+        title: "Delete Failed",
+        description: error instanceof Error ? error.message : "Failed to delete project.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleUpdateProject = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
+    if (!editingProject) return
+
+    try {
+      // Find the contract associated with this project
+      const contract = contracts.find((c) => editingProject.contractIds.includes(c.id))
+      if (!contract) {
+        throw new Error("Contract not found for this project")
+      }
+
+      // Update contract
+      const contractUpdates: Partial<Contract> = {
+        projectName: contractData.projectName,
+        companyId: contractData.companyId,
+        salesOwnerId: contractData.salesOwnerId,
+        pmOwnerId: contractData.pmOwnerId,
+        contractType: contractData.contractType,
+        projectTypes: contractData.projectTypes,
+        devModes: contractData.devModes,
+        depositDate: contractData.depositDate,
+        startDate: contractData.startDate,
+        expectedEndDate: contractData.expectedEndDate,
+        actualEndDate: contractData.actualEndDate,
+        notes: contractData.notes,
+        milestones: contractData.milestones ?? [],
+        amount: (contractData.milestones ?? []).reduce((sum, milestone) => sum + milestone.amount, 0),
+      }
+
+      await updateContract.mutateAsync({ id: contract.id, updates: contractUpdates })
+
+      // Update project
+      const projectUpdates: Partial<Project> = {
+        name: contractData.projectName,
+        status: editingProject.status, // Keep existing status
+      }
+
+      await updateProject.mutateAsync({ id: editingProject.id, updates: projectUpdates })
+
+      toast({
+        title: "Update Complete",
+        description: "Project and contract have been updated.",
+      })
+      setDialogOpen(false)
+      setEditingProject(null)
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: error instanceof Error ? error.message : "Failed to update project and contract.",
         variant: "destructive",
       })
     }
@@ -138,13 +298,14 @@ export default function ProjectsPage() {
     return (
       <ProjectDetailView
         project={selectedProject}
+        allProjects={projects}
         contracts={contracts}
         people={people}
         settings={settings}
         auditLogs={auditLogs}
         onUpdate={handleUpdate}
         onUpdateContract={handleUpdateContract}
-        onBack={() => setSelectedProject(null)}
+        onBack={() => setSelectedProjectId(null)}
       />
     )
   }
@@ -168,16 +329,24 @@ export default function ProjectsPage() {
         companies={companies}
         people={people}
         onRowClick={handleRowClick}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
       />
 
       <ProjectFormDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open)
+          if (!open) {
+            setEditingProject(null)
+          }
+        }}
         companies={companies}
         people={people}
         settings={settings}
-        onSubmit={handleCreate}
+        onSubmit={editingProject ? handleUpdateProject : handleCreate}
         onAddCompany={handleAddCompany}
+        initialData={editingProject ? projectToContractData(editingProject, contracts) : undefined}
       />
     </div>
   )

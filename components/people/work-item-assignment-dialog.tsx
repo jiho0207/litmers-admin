@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { WorkItem, Person, Settings } from "@/lib/types"
+import { evaluateWorkloadConflict } from "@/lib/work-items/workload"
 
 interface WorkItemAssignmentDialogProps {
   open: boolean
@@ -17,7 +18,8 @@ interface WorkItemAssignmentDialogProps {
   person: Person
   settings: Settings
   workItem?: WorkItem
-  onSave: (projectId: string, workItem: Omit<WorkItem, "id"> | WorkItem) => void
+  existingAssignments: WorkItem[]
+  onSave: (projectId: string, workItem: Omit<WorkItem, "id"> | WorkItem) => Promise<void> | void
 }
 
 export function WorkItemAssignmentDialog({
@@ -27,6 +29,7 @@ export function WorkItemAssignmentDialog({
   person,
   settings,
   workItem,
+  existingAssignments,
   onSave,
 }: WorkItemAssignmentDialogProps) {
   const [formData, setFormData] = useState({
@@ -75,7 +78,28 @@ export function WorkItemAssignmentDialog({
     }
   }, [formData.start, formData.end, formData.workloadPct, person.annualSalary, settings])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const workloadStatus = useMemo(() => {
+    if (!formData.start || !formData.end || formData.workloadPct <= 0) {
+      return null
+    }
+    const startDate = new Date(formData.start)
+    const endDate = new Date(formData.end)
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      return null
+    }
+    return evaluateWorkloadConflict(existingAssignments, {
+      id: workItem?.id,
+      assigneeId: person.id,
+      start: startDate,
+      end: endDate,
+      workloadPct: formData.workloadPct,
+      status: workItem?.status ?? "예정됨",
+    })
+  }, [existingAssignments, formData.end, formData.start, formData.workloadPct, person.id, workItem?.id, workItem?.status])
+
+  const hasWorkloadConflict = workloadStatus?.hasConflict ?? false
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     const workItemData = {
@@ -89,8 +113,12 @@ export function WorkItemAssignmentDialog({
       workloadPct: formData.workloadPct,
     }
 
-    onSave(projectId, workItemData as WorkItem)
-    onOpenChange(false)
+    try {
+      await onSave(projectId, workItemData as WorkItem)
+      onOpenChange(false)
+    } catch {
+      // Parent handles error feedback (toast). Keep dialog open.
+    }
   }
 
   return (
@@ -182,6 +210,37 @@ export function WorkItemAssignmentDialog({
             </div>
           )}
 
+          {workloadStatus && (
+            <div
+              className={`rounded-lg border p-4 space-y-2 text-sm ${
+                workloadStatus.hasConflict ? "border-destructive/50 bg-destructive/5 text-destructive" : "border-emerald-500/40 bg-emerald-500/5"
+              }`}
+            >
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium">투입 가능 용량</span>
+                <span>
+                  {workloadStatus.projectedPct.toFixed(1)}% / 100%
+                </span>
+              </div>
+              {workloadStatus.hasConflict ? (
+                <>
+                  <p className="text-xs">
+                    이 기간에는 다른 작업과 중복되어 100%를 초과합니다. 아래 작업을 조정해주세요.
+                  </p>
+                  <ul className="space-y-1 text-xs">
+                    {workloadStatus.conflicts.map((conflict) => (
+                      <li key={conflict.id}>• {conflict.title} ({conflict.workloadPct}%)</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  남은 여유 용량: {workloadStatus.availablePct.toFixed(1)}%
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="memo">메모</Label>
             <Textarea
@@ -196,7 +255,9 @@ export function WorkItemAssignmentDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               취소
             </Button>
-            <Button type="submit">{workItem ? "수정" : "추가"}</Button>
+            <Button type="submit" disabled={hasWorkloadConflict}>
+              {workItem ? "수정" : "추가"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

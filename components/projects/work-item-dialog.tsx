@@ -13,6 +13,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, ChevronsUpDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { WorkItem, Person, Settings } from "@/lib/types"
+import { evaluateWorkloadConflict } from "@/lib/work-items/workload"
 
 interface WorkItemDialogProps {
   open: boolean
@@ -20,7 +21,8 @@ interface WorkItemDialogProps {
   workItem?: WorkItem
   people: Person[]
   settings: Settings
-  onSubmit: (workItem: Omit<WorkItem, "id"> | WorkItem) => void
+  onSubmit: (workItem: Omit<WorkItem, "id"> | WorkItem) => Promise<void>
+  existingWorkItems: WorkItem[]
 }
 
 // ✅ 하루 실제 근무시간 기록 구조 추가
@@ -29,7 +31,15 @@ interface WorkItemActual {
   hours: number
 }
 
-export function WorkItemDialog({ open, onOpenChange, workItem, people, settings, onSubmit }: WorkItemDialogProps) {
+export function WorkItemDialog({
+  open,
+  onOpenChange,
+  workItem,
+  people,
+  settings,
+  onSubmit,
+  existingWorkItems,
+}: WorkItemDialogProps) {
   const [formData, setFormData] = useState<Omit<WorkItem, "id">>({
     assigneeId: workItem?.assigneeId || "",
     role: workItem?.role || "Dev",
@@ -93,10 +103,35 @@ export function WorkItemDialog({ open, onOpenChange, workItem, people, settings,
     }
   }, [formData.assigneeId, formData.start, formData.end, formData.workloadPct, people, settings])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const workloadStatus = useMemo(() => {
+    if (!formData.assigneeId || !formData.start || !formData.end || formData.workloadPct <= 0) {
+      return null
+    }
+    const startDate = formData.start instanceof Date ? formData.start : new Date(formData.start)
+    const endDate = formData.end instanceof Date ? formData.end : new Date(formData.end)
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      return null
+    }
+    return evaluateWorkloadConflict(existingWorkItems, {
+      id: workItem?.id,
+      assigneeId: formData.assigneeId,
+      start: startDate,
+      end: endDate,
+      workloadPct: formData.workloadPct,
+      status: workItem?.status ?? "예정됨",
+    })
+  }, [existingWorkItems, formData.assigneeId, formData.start, formData.end, formData.workloadPct, workItem?.id, workItem?.status])
+
+  const hasWorkloadConflict = workloadStatus?.hasConflict ?? false
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    onSubmit(workItem ? { ...workItem, ...formData } : formData)
-    onOpenChange(false)
+    try {
+      await onSubmit(workItem ? { ...workItem, ...formData } : formData)
+      // Dialog will be closed by parent component on success
+    } catch (error) {
+      // Error is handled by parent component, keep dialog open
+    }
   }
 
   const selectedPerson = people.find((p) => p.id === formData.assigneeId)
@@ -237,6 +272,40 @@ export function WorkItemDialog({ open, onOpenChange, workItem, people, settings,
             </div>
           </div>
 
+          {workloadStatus && (
+            <div
+              className={cn(
+                "rounded-lg border p-4 space-y-2 text-sm",
+                workloadStatus.hasConflict
+                  ? "border-destructive/50 bg-destructive/5 text-destructive"
+                  : "border-emerald-500/40 bg-emerald-500/5 text-foreground",
+              )}
+            >
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium">투입 가능 용량</span>
+                <span>
+                  {workloadStatus.projectedPct.toFixed(1)}% / 100%
+                </span>
+              </div>
+              {workloadStatus.hasConflict ? (
+                <>
+                  <p className="text-xs">
+                    선택한 기간 동안 담당자의 투입률이 100%를 초과합니다. 다음 작업과 중복됩니다.
+                  </p>
+                  <ul className="space-y-1 text-xs">
+                    {workloadStatus.conflicts.map((conflict) => (
+                      <li key={conflict.id}>• {conflict.title} ({conflict.workloadPct}%)</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  남은 여유 용량: {workloadStatus.availablePct.toFixed(1)}%
+                </p>
+              )}
+            </div>
+          )}
+
           {/* 메모 */}
           <div className="space-y-2">
             <Label htmlFor="memo">메모</Label>
@@ -252,7 +321,9 @@ export function WorkItemDialog({ open, onOpenChange, workItem, people, settings,
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               취소
             </Button>
-            <Button type="submit">{workItem ? "수정" : "추가"}</Button>
+            <Button type="submit" disabled={hasWorkloadConflict}>
+              {workItem ? "수정" : "추가"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

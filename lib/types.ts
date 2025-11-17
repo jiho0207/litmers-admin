@@ -86,6 +86,7 @@ export interface Milestone {
 export interface Project {
   id: string
   name: string
+  contractIds: string[] // Changed from contractId (single) to contractIds (array)
   status: ProjectStatus
   // Contract information
   salesOwnerId: string
@@ -109,6 +110,7 @@ export interface Project {
 
 export interface WorkItem {
   id: string
+  projectId?: string
   assigneeId: string
   role: PersonRole
   title: string
@@ -123,6 +125,24 @@ export interface WorkItem {
   actuals?: WorkItemActual[]
 }
 
+export interface WorkItemTemplateItem {
+  role: PersonRole
+  title: string
+  workloadPct: number
+  durationDays: number
+  assigneeId?: string
+  notes?: string
+}
+
+export interface WorkItemTemplate {
+  id: string
+  name: string
+  projectTypes: string[]
+  items: WorkItemTemplateItem[]
+  createdAt: Date
+  updatedAt: Date
+}
+
 export interface WorkItemActual {
   date: string // YYYY-MM-DD format
   hours: number // Daily actual work hours
@@ -130,7 +150,7 @@ export interface WorkItemActual {
 
 export interface TimeEntry {
   id: string
-  workItemId: string
+  workItemId?: string
   projectId: string
   assigneeId: string
   date: string // YYYY-MM-DD format

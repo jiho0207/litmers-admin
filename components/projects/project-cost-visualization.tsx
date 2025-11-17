@@ -44,31 +44,38 @@ export function ProjectCostVisualization({ project, contract, settings, people }
 
   // Calculate percentages for the progress bar
   const actualPercentage = maxCost > 0 ? (actualCost / maxCost) * 100 : 0
+  const expectedPercentage = maxCost > 0 ? (expectedTotalCost / maxCost) * 100 : 0
 
   return (
-    <Card className="p-6 space-y-4">
+    <Card className="p-6 space-y-4 gap-0">
       <div className="flex items-center justify-between border-b pb-3">
         <h3 className="text-lg font-semibold">총 계약금액</h3>
         <p className="text-2xl font-bold">₩{totalContractAmount.toLocaleString()}</p>
       </div>
 
       <div className="space-y-3">
-        {/* Expected label with arrow above the bar */}
-        <div className="flex justify-center">
-          <div className="text-center">
-            <div className="text-lg font-semibold mb-1">예상</div>
-            <div className="text-2xl">▼</div>
-          </div>
-        </div>
-
-        {/* Progress bar */}
-        <div className="relative h-16 bg-muted rounded-lg overflow-hidden flex items-center">
-          {/* Actual cost bar (purple) */}
+        {/* Progress bar wrapper with padding for marker */}
+        <div className="relative pt-16">
+          {/* Expected marker positioned at (expectedTotalCost / maxCost) * 100% */}
           <div
-            className="h-full bg-purple-500 flex items-center justify-center text-white font-bold text-xl transition-all"
-            style={{ width: `${Math.min(actualPercentage, 100)}%` }}
+            className="absolute top-0 flex flex-col items-center"
+            style={{ left: `${Math.min(expectedPercentage, 100)}%`, transform: "translateX(-50%)" }}
           >
-            {actualPercentage > 10 && formatCurrency(actualCost)}
+            <div className="text-center">
+              <div className="text-lg font-semibold mb-1">예상</div>
+              <div className="text-2xl">↓</div>
+            </div>
+          </div>
+
+          {/* Progress bar */}
+          <div className="relative h-16 bg-muted rounded-lg overflow-hidden flex items-center">
+            {/* Actual cost bar (purple) */}
+            <div
+              className="h-full bg-purple-500 flex items-center justify-center text-white font-bold text-xl transition-all"
+              style={{ width: `${Math.min(actualPercentage, 100)}%` }}
+            >
+              {actualPercentage > 10 && formatCurrency(actualCost)}
+            </div>
           </div>
         </div>
 

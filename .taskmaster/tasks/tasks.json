@@ -559,7 +559,64 @@
           6
         ],
         "status": "pending",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Extend database schema and create API endpoints for people management",
+            "description": "Design and implement database tables for people with skills, departments, and history tracking. Create CRUD API routes following existing patterns with Zod validation schemas.",
+            "dependencies": [],
+            "details": "Create new Supabase tables: people (extending profiles table), people_skills (PostgreSQL array for skill stack), people_history (audit trail), departments. Implement API routes in app/api/people following the existing pattern with proper error handling and Supabase client usage. Add Zod schemas in lib/validations/people.ts for request/response validation. Implement RLS policies for row-level security. Use existing auth middleware patterns for permission checking.",
+            "status": "pending",
+            "testStrategy": "Test database migrations apply successfully. Verify API endpoints handle CRUD operations correctly with proper validation. Test RLS policies enforce permissions. Verify audit trail captures all changes."
+          },
+          {
+            "id": 2,
+            "title": "Integrate people creation with existing approval workflow system",
+            "description": "Modify the existing approval system to handle people creation requests, removing direct person creation UI and routing everything through the approval queue.",
+            "dependencies": [
+              1
+            ],
+            "details": "Extend RequestStatus type in database.types.ts to include people-specific statuses. Modify admin queue page to display people creation requests alongside reference requests. Create PeopleApprovalCard component following existing card patterns. Update approval API endpoints to handle people approval workflows. Remove any direct 'Add Person' buttons and replace with 'Request New Person' that creates approval requests. Implement approval status tracking in the people table.\n<info added on 2025-11-11T06:36:41.940Z>\n## Implementation Status: COMPLETED ✅\n\n**Files Modified:**\n- `app/(dashboard)/people/page.tsx`\n\n**Changes Made:**\n1. ✅ Removed \"Add Member\" button (194-197줄)\n2. ✅ Removed `PersonFormDialog` import and direct usage\n3. ✅ Removed `handleCreate` function (직접 인력 추가 핸들러)\n4. ✅ Removed `useCreatePerson` hook usage\n5. ✅ Removed unused imports (`Plus` icon, `Button` component)\n6. ✅ Removed `dialogOpen` state variable\n7. ✅ Added informational message: \"(인력 추가는 승인 프로세스를 통해서만 가능합니다)\" when approval tab is visible\n\n**Result:**\n- 인력 추가는 이제 승인 프로세스를 통해서만 가능합니다\n- \"Add Member\" 버튼이 완전히 제거되었습니다\n- 직접 인력 추가 기능이 제거되어 PRD 요구사항을 충족합니다\n- 승인 탭이 보일 때만 안내 메시지가 표시됩니다\n\n**Verification:**\n- ✅ No linter errors\n- ✅ All unused code removed\n- ✅ Approval workflow remains functional\n</info added on 2025-11-11T06:36:41.940Z>",
+            "status": "done",
+            "testStrategy": "Verify person creation only works through approval process. Test that direct creation UI is completely removed. Verify approval queue displays people requests correctly. Test status transitions work as expected."
+          },
+          {
+            "id": 3,
+            "title": "Implement skill stack management UI with search and filtering",
+            "description": "Create comprehensive skill management interface with PostgreSQL array storage, skill categories, proficiency levels, and advanced search functionality.",
+            "dependencies": [
+              1
+            ],
+            "details": "Create SkillManager component using existing Radix UI components and form patterns. Implement skill autocomplete using Combobox pattern from existing components. Store skills as PostgreSQL arrays in people_skills column. Create skill categories management interface. Implement proficiency level tracking (1-5 scale). Add skill-based search using PostgreSQL full-text search. Create SkillBadge component following existing badge patterns. Implement skill verification workflow tied to approval system.",
+            "status": "pending",
+            "testStrategy": "Test skill array storage and retrieval works correctly. Verify skill search returns accurate results. Test proficiency level updates persist correctly. Verify skill categories filter works as expected."
+          },
+          {
+            "id": 4,
+            "title": "Add salary encryption and sensitive data protection",
+            "description": "Implement field-level encryption for salary data using Supabase Vault, ensuring sensitive information is protected at rest and in transit.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Set up Supabase Vault for encryption key management. Create encryption/decryption utilities in lib/security/encryption.ts. Implement encrypted salary column in people table using Supabase Vault functions. Add permission checks for salary visibility based on existing role system. Create SalaryInput component with proper masking. Implement audit logging for salary access and changes. Add encrypted fields for other sensitive data (SSN, bank details if needed). Ensure decryption only happens for authorized users.",
+            "status": "pending",
+            "testStrategy": "Verify salary data is encrypted in database. Test that only authorized users can view decrypted salary. Verify audit logs capture salary access. Test encryption/decryption performance is acceptable."
+          },
+          {
+            "id": 5,
+            "title": "Create bulk import system with validation and approval integration",
+            "description": "Develop CSV/Excel import functionality for bulk people creation that routes through the approval system with comprehensive validation and error reporting.",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Implement file upload component using existing form patterns. Create CSV parser using Papa Parse library. Add Excel support with xlsx library (already in package.json). Build validation layer using Zod schemas for each row. Create import preview UI showing validation results. Generate bulk approval requests for valid entries. Implement error reporting with downloadable error CSV. Create ImportHistory table to track imports. Add progress indicator for large imports using existing loading patterns. Implement rollback functionality for failed imports.",
+            "status": "pending",
+            "testStrategy": "Test CSV and Excel file parsing works correctly. Verify validation catches all invalid data. Test bulk approval creation works efficiently. Verify rollback successfully reverts failed imports."
+          }
+        ]
       },
       {
         "id": 9,
@@ -572,8 +629,64 @@
           7,
           8
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement comprehensive project CRUD operations with Supabase integration",
+            "description": "Create complete project creation, reading, updating, and deletion functionality with proper Supabase integration, including error handling, data validation, and optimistic updates using React Query mutations",
+            "dependencies": [],
+            "details": "Build project repository functions in lib/supabase/repositories.ts for createProject, updateProject, deleteProject operations. Enhance existing project hooks in lib/hooks/api/use-projects.ts with proper error handling and loading states. Create project form validation schemas using zod. Implement optimistic updates for better UX. Add proper type definitions and ensure all CRUD operations work with the existing Supabase schema including proper RLS policies",
+            "status": "done",
+            "testStrategy": "Test all CRUD operations through the UI and verify data persistence in Supabase. Check error handling for edge cases like network failures. Verify optimistic updates rollback on failure"
+          },
+          {
+            "id": 2,
+            "title": "Build milestone management system with payment tracking integration",
+            "description": "Develop a complete milestone management feature that tracks project milestones (선금/중도금/잔금) with payment status, due dates, and integration with the existing payment tracking system",
+            "dependencies": [
+              1
+            ],
+            "details": "Enhance the existing MilestoneDialog component to support full CRUD operations. Create milestone repository functions for database operations. Build milestone timeline visualization showing payment schedule. Integrate with payment drawer for recording actual payments. Add milestone status indicators and overdue notifications. Create milestone calculation logic based on contract amounts. Implement milestone templates for common payment structures",
+            "status": "done",
+            "testStrategy": "Verify milestone CRUD operations work correctly. Test payment status updates reflect in milestones. Check overdue calculations are accurate. Test milestone amount validation against contract total"
+          },
+          {
+            "id": 3,
+            "title": "Create project timeline visualization using recharts library",
+            "description": "Implement an interactive project timeline visualization using recharts@2.15.4 to display project schedules, work items, milestones, and resource allocation in a Gantt chart format",
+            "dependencies": [
+              1
+            ],
+            "details": "Install and configure recharts@2.15.4 dependency. Enhance the existing timeline-view.tsx component with proper Gantt chart visualization using recharts BarChart or custom chart components. Add interactive features like zoom, pan, and tooltip information. Display work items with progress bars, milestone markers, and resource allocation percentages. Implement date range filtering and project status color coding. Add export functionality for timeline charts",
+            "status": "done",
+            "testStrategy": "Test timeline renders correctly with multiple projects and work items. Verify interactive features work smoothly. Test performance with large datasets. Check responsive design on different screen sizes"
+          },
+          {
+            "id": 4,
+            "title": "Implement work item assignment system with resource management",
+            "description": "Build a comprehensive work item assignment system that allows assigning tasks to team members, tracking workload percentages, and managing resource allocation across multiple projects",
+            "dependencies": [
+              1
+            ],
+            "details": "Enhance WorkItemDialog for creating and editing work items with assignee selection. Create workload calculation logic considering work hours and percentages. Build resource allocation dashboard showing team member availability. Implement conflict detection for overallocated resources. Add bulk assignment features and work item templates. Create work item status workflow (예정됨/진행중/완료됨/지연됨). Integrate with existing person management system for skill-based assignments",
+            "status": "done",
+            "testStrategy": "Test work item creation with all required fields. Verify workload calculations are accurate. Test resource conflict detection alerts. Check status transitions follow business rules"
+          },
+          {
+            "id": 5,
+            "title": "Develop project status workflow and archival system",
+            "description": "Create a complete project lifecycle management system with status workflow transitions (계획/진행/완료/보류), project templates for reusability, duplication functionality, and archival system for completed projects",
+            "dependencies": [
+              1,
+              2,
+              4
+            ],
+            "details": "Implement project status state machine with validation rules for transitions. Create project template functionality to save and reuse project structures. Build project duplication feature copying all related data (milestones, work items). Develop archival system with soft delete and restoration capabilities. Add project completion checklist and approval workflow. Create archived projects view with search and filter options. Implement project template library with categorization",
+            "status": "done",
+            "testStrategy": "Test all status transitions follow defined business rules. Verify project templates preserve all necessary data. Test duplication creates independent project copies. Check archived projects can be restored correctly"
+          }
+        ]
       },
       {
         "id": 10,
@@ -585,8 +698,65 @@
         "dependencies": [
           9
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create work item database schema and CRUD operations",
+            "description": "Implement database tables for work items with proper relationships to projects and people, including create, read, update, and delete functionality with validation and error handling",
+            "dependencies": [],
+            "details": "Create work_items table with fields including id, project_id, assignee_id, role, title, memo, start_date, end_date, workload_pct, status (예정됨/진행중/완료됨/지연됨), estimated_hours, estimated_cost, created_at, updated_at. Implement repository functions in lib/supabase/repositories.ts for CRUD operations. Add RLS policies for work items. Extend the supabase-store.ts to include work item management methods with proper audit logging integration.\n<info added on 2025-11-17T04:26:32.763Z>\nCreated Work Items API endpoints:\n- GET /api/work-items?projectId={id} or ?assigneeId={id}\n- POST /api/work-items (with workload validation)\n- PUT /api/work-items/{id} (with workload validation)\n- DELETE /api/work-items/{id}\n\nAdded to Swagger API documentation:\n- Schema definitions for WorkItem, WorkItemCreatePayload, and WorkItemUpdatePayload\n- Documentation for all endpoints\n\nThe API layer now complements the previously implemented repository functions.\n</info added on 2025-11-17T04:26:32.763Z>",
+            "status": "done",
+            "testStrategy": "Test CRUD operations with valid and invalid data. Verify RLS policies restrict access appropriately. Test concurrent updates and optimistic locking. Verify audit logs are created for all operations."
+          },
+          {
+            "id": 2,
+            "title": "Build assignment workflow with workload validation",
+            "description": "Develop work item assignment system that enforces workload percentage validation ensuring no person exceeds 100% allocation across all active work items",
+            "dependencies": [
+              1
+            ],
+            "details": "Create workload calculation utilities to aggregate all work items for a person within a date range. Implement validation logic in both frontend and backend to prevent over-allocation. Add conflict detection when assigning overlapping work items. Create notification system for assignment events using Supabase realtime subscriptions. Update WorkItemDialog and WorkItemAssignmentDialog components with validation feedback.",
+            "status": "done",
+            "testStrategy": "Test workload calculation with multiple overlapping assignments. Verify validation prevents assignments exceeding 100%. Test edge cases with partial date overlaps. Verify notifications are sent in real-time."
+          },
+          {
+            "id": 3,
+            "title": "Implement actual hours recording with time entry system",
+            "description": "Create comprehensive time entry system for recording actual work hours against work items, enabling comparison between estimated and actual effort",
+            "dependencies": [
+              1
+            ],
+            "details": "Create time_entries table linking to work_items with fields for date, actual_hours, notes. Build TimeEntryDialog component for daily hour entry. Implement bulk time entry interface for entering multiple days. Create aggregation functions to calculate total actual hours per work item. Update WorkItem interface to include actuals array. Build comparison views showing planned vs actual hours with variance analysis.",
+            "status": "done",
+            "testStrategy": "Test time entry creation and updates. Verify aggregation calculations are accurate. Test bulk entry operations. Verify actual vs planned comparison displays correctly."
+          },
+          {
+            "id": 4,
+            "title": "Create work item templates and bulk operations",
+            "description": "Build template management system for common work item patterns and implement bulk operations for efficient work item management",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Create work_item_templates table with predefined task configurations by project type. Build template management UI in settings section. Implement bulk creation from templates with variable substitution. Add bulk update operations for status changes, date shifts, and reassignments. Create bulk delete with cascade handling. Implement CSV import/export functionality for work items.",
+            "status": "done",
+            "testStrategy": "Test template creation and application. Verify bulk operations handle large datasets efficiently. Test CSV import with various formats. Verify cascade deletes maintain referential integrity."
+          },
+          {
+            "id": 5,
+            "title": "Develop Gantt chart visualization component",
+            "description": "Build interactive Gantt chart component for visualizing work item timelines, dependencies, and resource allocation across projects",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Implement Gantt chart using React and charting library (recharts or similar). Display work items on timeline with drag-and-drop date adjustment. Show resource allocation with color coding by person/role. Implement dependency arrows between related work items. Add zoom levels (day/week/month views). Include progress indicators based on status and actual hours. Add export to PNG/PDF functionality. Integrate with existing TimelineView component patterns.",
+            "status": "done",
+            "testStrategy": "Test chart rendering with various data volumes. Verify drag-and-drop updates persist correctly. Test dependency visualization accuracy. Verify export functionality produces readable outputs."
+          }
+        ]
       },
       {
         "id": 11,
@@ -599,7 +769,63 @@
           5
         ],
         "status": "pending",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Design and create PostgreSQL audit log table schema",
+            "description": "Create the audit_logs table with JSONB columns for storing change diffs, old values, new values, and metadata. Include fields for entity type, action type, user, timestamp, and IP address.",
+            "dependencies": [],
+            "details": "Design a comprehensive audit_logs table in PostgreSQL with columns: id (uuid), entity_type (text), entity_id (uuid), action (enum: CREATE/UPDATE/DELETE), actor_id (uuid), actor_name (text), performed_at (timestamptz), old_values (jsonb), new_values (jsonb), diff (jsonb), ip_address (inet), user_agent (text), and session_id (text). Create appropriate indexes for performance on commonly queried fields like entity_type, entity_id, performed_at, and actor_id.",
+            "status": "pending",
+            "testStrategy": "Test table creation with sample data inserts. Verify JSONB columns properly store nested data. Test index performance with large datasets. Ensure immutability through row-level security policies."
+          },
+          {
+            "id": 2,
+            "title": "Implement PostgreSQL trigger functions for automatic audit logging",
+            "description": "Create generic trigger functions that automatically capture changes for all tables in the system and log them to the audit_logs table with calculated diffs.",
+            "dependencies": [
+              1
+            ],
+            "details": "Create a generic PostgreSQL trigger function audit_trigger() that captures INSERT, UPDATE, and DELETE operations. The function should automatically calculate field-level diffs using jsonb operators, exclude sensitive fields like passwords, and capture the current user context. Implement helper functions for diff calculation and field exclusion. Apply triggers to all entity tables: companies, people, contracts, projects, work_items, milestones, and settings.",
+            "status": "pending",
+            "testStrategy": "Verify triggers fire on all CRUD operations. Test that diffs accurately capture only changed fields. Ensure sensitive data is excluded from logs. Test trigger performance impact on bulk operations."
+          },
+          {
+            "id": 3,
+            "title": "Build audit log viewer UI with advanced filtering capabilities",
+            "description": "Create a comprehensive audit log viewer component with filters for date range, entity type, action type, user, and full-text search across change descriptions.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Enhance the existing audit page at app/(dashboard)/audit/page.tsx to fetch real audit data from PostgreSQL. Implement advanced filters including date range picker using react-day-picker, multi-select for entity types, action type filters, user selection dropdown, and full-text search. Add pagination with infinite scroll or load more functionality. Display diffs in a user-friendly format with color-coded changes. Include timeline visualization for entity history.",
+            "status": "pending",
+            "testStrategy": "Test all filter combinations work correctly. Verify pagination handles large datasets efficiently. Test diff display with various data types. Ensure UI responsiveness on mobile devices."
+          },
+          {
+            "id": 4,
+            "title": "Develop audit log export and retention policy system",
+            "description": "Implement functionality to export audit logs in multiple formats (CSV, JSON, PDF) and create automated retention policies with configurable cleanup schedules.",
+            "dependencies": [
+              3
+            ],
+            "details": "Create export functionality using libraries like xlsx for Excel export and jsPDF for PDF generation. Implement export API endpoints with streaming for large datasets. Add retention policy configuration in settings with options for retention period (30/60/90/365 days), automated cleanup via PostgreSQL cron jobs or scheduled functions. Create archival mechanism to move old logs to cold storage tables. Implement audit log backup functionality integrated with existing backup systems.",
+            "status": "pending",
+            "testStrategy": "Test export generates valid files in all formats. Verify retention policies correctly identify and remove old logs. Test archival process maintains data integrity. Ensure backup and restore functionality works correctly."
+          },
+          {
+            "id": 5,
+            "title": "Create compliance reporting and audit analytics dashboard",
+            "description": "Build comprehensive compliance reports and analytics dashboard showing audit activity patterns, user behavior analysis, and compliance metrics with visual charts.",
+            "dependencies": [
+              3,
+              4
+            ],
+            "details": "Create audit analytics dashboard using recharts library showing metrics like changes per day/week/month, most active users, frequently modified entities, and peak activity hours. Implement compliance report generation for SOC2, GDPR requirements including user activity reports, data access logs, and permission change history. Add anomaly detection for unusual activity patterns. Create scheduled report generation and email delivery. Build audit trail search with full-text PostgreSQL search capabilities across all audit fields.",
+            "status": "pending",
+            "testStrategy": "Verify all analytics metrics calculate correctly. Test report generation matches compliance requirements. Validate anomaly detection identifies unusual patterns. Test scheduled reports deliver on time with accurate data."
+          }
+        ]
       },
       {
         "id": 12,
@@ -768,7 +994,7 @@
     ],
     "metadata": {
       "created": "2025-11-09T04:21:00.440Z",
-      "updated": "2025-11-11T03:15:04.300Z",
+      "updated": "2025-11-17T15:28:46.488Z",
       "description": "Tasks for master context"
     }
   }

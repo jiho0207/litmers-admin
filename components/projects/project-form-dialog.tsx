@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect } from "react"
+import { ZodError } from "zod"
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,7 @@ import { useToast } from "@/hooks/use-toast"
 import type { Contract, Milestone, Company } from "@/lib/types"
 import { Plus, Trash2 } from "lucide-react"
 import { CompanyFormDialog, type CompanyFormValues } from "@/components/companies/company-form-dialog"
+import { projectPayloadSchema } from "@/lib/validators/project"
 
 interface ProjectFormDialogProps {
   open: boolean
@@ -39,33 +41,90 @@ export function ProjectFormDialog({
   settings,
   onSubmit,
   onAddCompany,
+  initialData,
 }: ProjectFormDialogProps) {
   const { toast } = useToast()
   const [companyDialogOpen, setCompanyDialogOpen] = useState(false)
   const [localCompanies, setLocalCompanies] = useState(companies || [])
 
   const [formData, setFormData] = useState({
-    projectName: "",
-    companyId: "",
-    salesOwnerId: "",
-    pmOwnerId: "",
-    contractType: "턴키" as "구독제" | "턴키" | "유지보수" | "POC",
-    startDate: "",
-    expectedEndDate: "",
-    notes: "",
-    projectTypes: [] as string[],
-    devModes: [] as string[],
+    projectName: initialData?.projectName || "",
+    companyId: initialData?.companyId || "",
+    salesOwnerId: initialData?.salesOwnerId || "",
+    pmOwnerId: initialData?.pmOwnerId || "",
+    contractType: (initialData?.contractType || "턴키") as "구독제" | "턴키" | "유지보수" | "POC",
+    startDate: initialData?.startDate ? new Date(initialData.startDate).toISOString().split("T")[0] : "",
+    expectedEndDate: initialData?.expectedEndDate ? new Date(initialData.expectedEndDate).toISOString().split("T")[0] : "",
+    notes: initialData?.notes || "",
+    projectTypes: initialData?.projectTypes || [],
+    devModes: initialData?.devModes || [],
   })
 
-  const [milestones, setMilestones] = useState<Omit<Milestone, "id">[]>([
-    { kind: "선금", amount: 0, dueDate: new Date(), paid: false },
-  ])
+  const [milestones, setMilestones] = useState<Omit<Milestone, "id">[]>(
+    initialData?.milestones && initialData.milestones.length > 0
+      ? initialData.milestones.map((m) => ({
+          kind: m.kind,
+          amount: m.amount,
+          dueDate: m.dueDate || new Date(),
+          paid: m.paid,
+          paidDate: m.paidDate,
+          memo: m.memo,
+        }))
+      : [{ kind: "선금", amount: 0, dueDate: new Date(), paid: false }]
+  )
 
   useEffect(() => {
     if (companies && companies.length !== localCompanies.length) {
       setLocalCompanies(companies)
     }
   }, [companies, localCompanies.length])
+
+  // Reset form when dialog opens/closes or initialData changes
+  useEffect(() => {
+    if (open) {
+      if (initialData) {
+        setFormData({
+          projectName: initialData.projectName || "",
+          companyId: initialData.companyId || "",
+          salesOwnerId: initialData.salesOwnerId || "",
+          pmOwnerId: initialData.pmOwnerId || "",
+          contractType: (initialData.contractType || "턴키") as "구독제" | "턴키" | "유지보수" | "POC",
+          startDate: initialData.startDate ? new Date(initialData.startDate).toISOString().split("T")[0] : "",
+          expectedEndDate: initialData.expectedEndDate ? new Date(initialData.expectedEndDate).toISOString().split("T")[0] : "",
+          notes: initialData.notes || "",
+          projectTypes: initialData.projectTypes || [],
+          devModes: initialData.devModes || [],
+        })
+        setMilestones(
+          initialData.milestones && initialData.milestones.length > 0
+            ? initialData.milestones.map((m) => ({
+                kind: m.kind,
+                amount: m.amount,
+                dueDate: m.dueDate || new Date(),
+                paid: m.paid,
+                paidDate: m.paidDate,
+                memo: m.memo,
+              }))
+            : [{ kind: "선금", amount: 0, dueDate: new Date(), paid: false }]
+        )
+      } else {
+        // Reset to empty form for new project
+        setFormData({
+          projectName: "",
+          companyId: "",
+          salesOwnerId: "",
+          pmOwnerId: "",
+          contractType: "턴키",
+          startDate: "",
+          expectedEndDate: "",
+          notes: "",
+          projectTypes: [],
+          devModes: [],
+        })
+        setMilestones([{ kind: "선금", amount: 0, dueDate: new Date(), paid: false }])
+      }
+    }
+  }, [open, initialData])
 
   const handleCompanyCreate = (values: CompanyFormValues) => {
     const companyPayload: Omit<Company, "id" | "createdAt" | "updatedAt"> = {
@@ -93,32 +152,57 @@ export function ProjectFormDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.projectName || !formData.companyId || !formData.salesOwnerId || !formData.pmOwnerId) {
+    const normalizedMilestones: Milestone[] = milestones.map((milestone, index) => ({
+      ...milestone,
+      id: milestone.id ?? `milestone-${Date.now()}-${index}`,
+      dueDate:
+        milestone.dueDate instanceof Date
+          ? milestone.dueDate
+          : milestone.dueDate
+            ? new Date(milestone.dueDate)
+            : new Date(),
+    }))
+
+    try {
+      projectPayloadSchema.parse({
+        name: formData.projectName.trim(),
+        status: "계획",
+        companyId: formData.companyId,
+        salesOwnerId: formData.salesOwnerId,
+        pmOwnerId: formData.pmOwnerId,
+        contractType: formData.contractType,
+        projectTypes: formData.projectTypes,
+        devModes: formData.devModes,
+        amount: normalizedMilestones.reduce((sum, milestone) => sum + milestone.amount, 0),
+        startDate: formData.startDate ? new Date(formData.startDate) : undefined,
+        expectedEndDate: formData.expectedEndDate ? new Date(formData.expectedEndDate) : undefined,
+        notes: formData.notes?.trim() || undefined,
+        milestones: normalizedMilestones,
+        workItems: [],
+      })
+    } catch (error) {
+      const message =
+        error instanceof ZodError ? error.issues[0]?.message ?? "입력값을 확인해주세요." : "입력값을 확인해주세요."
       toast({
         title: "입력 오류",
-        description: "필수 항목을 모두 입력해주세요.",
+        description: message,
         variant: "destructive",
       })
       return
     }
 
-    const milestonesWithIds: Milestone[] = milestones.map((m, i) => ({
-      ...m,
-      id: `milestone-${Date.now()}-${i}`,
-    }))
-
     onSubmit({
-      projectName: formData.projectName,
+      projectName: formData.projectName.trim(),
       companyId: formData.companyId,
       salesOwnerId: formData.salesOwnerId,
       pmOwnerId: formData.pmOwnerId,
       contractType: formData.contractType,
       startDate: formData.startDate ? new Date(formData.startDate) : undefined,
       expectedEndDate: formData.expectedEndDate ? new Date(formData.expectedEndDate) : undefined,
-      notes: formData.notes,
+      notes: formData.notes?.trim() || undefined,
       projectTypes: formData.projectTypes,
       devModes: formData.devModes,
-      milestones: milestonesWithIds,
+      milestones: normalizedMilestones,
     })
 
     setFormData({
@@ -174,8 +258,10 @@ export function ProjectFormDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>신규 프로젝트 등록</DialogTitle>
-            <DialogDescription>프로젝트 및 계약 정보를 입력하세요.</DialogDescription>
+            <DialogTitle>{initialData ? "프로젝트 수정" : "신규 프로젝트 등록"}</DialogTitle>
+            <DialogDescription>
+              {initialData ? "프로젝트 및 계약 정보를 수정하세요." : "프로젝트 및 계약 정보를 입력하세요."}
+            </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -409,7 +495,7 @@ export function ProjectFormDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 취소
               </Button>
-              <Button type="submit">등록</Button>
+              <Button type="submit">{initialData ? "수정" : "등록"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

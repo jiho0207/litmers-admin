@@ -413,6 +413,959 @@ const options: swaggerJsdoc.Options = {
             },
           },
         },
+        Milestone: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              format: "uuid",
+              description: "Milestone ID",
+            },
+            contract_id: {
+              type: "string",
+              format: "uuid",
+              description: "Contract ID this milestone belongs to",
+            },
+            kind: {
+              type: "string",
+              enum: ["선금", "중도금", "잔금"],
+              description: "Milestone type",
+            },
+            due_date: {
+              type: "string",
+              format: "date",
+              description: "Expected payment date",
+            },
+            amount: {
+              type: "number",
+              minimum: 0,
+              description: "Payment amount",
+            },
+            paid: {
+              type: "boolean",
+              description: "Whether payment has been completed",
+            },
+            paid_date: {
+              type: "string",
+              format: "date",
+              nullable: true,
+              description: "Actual payment date",
+            },
+            memo: {
+              type: "string",
+              nullable: true,
+              description: "Additional notes",
+            },
+            created_at: {
+              type: "string",
+              format: "date-time",
+              description: "Creation timestamp",
+            },
+            updated_at: {
+              type: "string",
+              format: "date-time",
+              description: "Last update timestamp",
+            },
+          },
+          required: ["id", "contract_id", "kind", "due_date", "amount", "paid", "created_at", "updated_at"],
+        },
+        MilestoneCreatePayload: {
+          type: "object",
+          required: ["contractId", "kind", "amount"],
+          properties: {
+            contractId: {
+              type: "string",
+              format: "uuid",
+              description: "Contract ID this milestone belongs to",
+            },
+            kind: {
+              type: "string",
+              enum: ["선금", "중도금", "잔금"],
+              description: "Milestone type",
+            },
+            amount: {
+              type: "number",
+              minimum: 0,
+              description: "Payment amount",
+            },
+            dueDate: {
+              type: "string",
+              format: "date",
+              description: "Expected payment date (ISO 8601 format)",
+            },
+            paid: {
+              type: "boolean",
+              default: false,
+              description: "Whether payment has been completed",
+            },
+            paidDate: {
+              type: "string",
+              format: "date",
+              nullable: true,
+              description: "Actual payment date (ISO 8601 format)",
+            },
+            memo: {
+              type: "string",
+              nullable: true,
+              description: "Additional notes",
+            },
+          },
+        },
+        MilestoneUpdatePayload: {
+          type: "object",
+          properties: {
+            kind: {
+              type: "string",
+              enum: ["선금", "중도금", "잔금"],
+              description: "Milestone type",
+            },
+            amount: {
+              type: "number",
+              minimum: 0,
+              description: "Payment amount",
+            },
+            dueDate: {
+              type: "string",
+              format: "date",
+              description: "Expected payment date (ISO 8601 format)",
+            },
+            paid: {
+              type: "boolean",
+              description: "Whether payment has been completed",
+            },
+            paidDate: {
+              type: "string",
+              format: "date",
+              nullable: true,
+              description: "Actual payment date (ISO 8601 format)",
+            },
+            memo: {
+              type: "string",
+              nullable: true,
+              description: "Additional notes",
+            },
+          },
+        },
+        WorkItem: {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              format: "uuid",
+              description: "Work item ID",
+            },
+            project_id: {
+              type: "string",
+              format: "uuid",
+              description: "Project ID this work item belongs to",
+            },
+            assignee_id: {
+              type: "string",
+              format: "uuid",
+              description: "Person ID assigned to this work item",
+            },
+            role: {
+              type: "string",
+              enum: ["PM", "Designer", "Dev", "No-code", "QA"],
+              description: "Role for this work item",
+            },
+            title: {
+              type: "string",
+              description: "Work item title",
+            },
+            memo: {
+              type: "string",
+              nullable: true,
+              description: "Additional notes",
+            },
+            start_date: {
+              type: "string",
+              format: "date",
+              description: "Start date",
+            },
+            end_date: {
+              type: "string",
+              format: "date",
+              description: "End date",
+            },
+            workload_pct: {
+              type: "number",
+              minimum: 0,
+              maximum: 100,
+              description: "Workload percentage (0-100)",
+            },
+            status: {
+              type: "string",
+              enum: ["예정됨", "진행중", "완료됨", "지연됨"],
+              description: "Work item status",
+            },
+            estimated_work_amount: {
+              type: "number",
+              nullable: true,
+              description: "Estimated work amount",
+            },
+            estimated_work_hours: {
+              type: "number",
+              nullable: true,
+              description: "Estimated work hours",
+            },
+            estimated_cost: {
+              type: "number",
+              nullable: true,
+              description: "Estimated cost",
+            },
+          },
+          required: ["id", "project_id", "assignee_id", "role", "title", "start_date", "end_date", "workload_pct", "status"],
+        },
+        WorkItemCreatePayload: {
+          type: "object",
+          required: ["projectId", "assigneeId", "role", "title", "start", "end", "workloadPct"],
+          properties: {
+            projectId: {
+              type: "string",
+              format: "uuid",
+              description: "Project ID this work item belongs to",
+            },
+            assigneeId: {
+              type: "string",
+              format: "uuid",
+              description: "Person ID assigned to this work item",
+            },
+            role: {
+              type: "string",
+              enum: ["PM", "Designer", "Dev", "No-code", "QA"],
+              description: "Role for this work item",
+            },
+            title: {
+              type: "string",
+              description: "Work item title",
+            },
+            memo: {
+              type: "string",
+              nullable: true,
+              description: "Additional notes",
+            },
+            start: {
+              type: "string",
+              format: "date",
+              description: "Start date (ISO 8601 format)",
+            },
+            end: {
+              type: "string",
+              format: "date",
+              description: "End date (ISO 8601 format)",
+            },
+            workloadPct: {
+              type: "number",
+              minimum: 0,
+              maximum: 100,
+              description: "Workload percentage (0-100)",
+            },
+            status: {
+              type: "string",
+              enum: ["예정됨", "진행중", "완료됨", "지연됨"],
+              default: "예정됨",
+              description: "Work item status",
+            },
+            estimatedWorkAmount: {
+              type: "number",
+              nullable: true,
+              description: "Estimated work amount",
+            },
+            estimatedWorkHours: {
+              type: "number",
+              nullable: true,
+              description: "Estimated work hours",
+            },
+            estimatedCost: {
+              type: "number",
+              nullable: true,
+              description: "Estimated cost",
+            },
+          },
+        },
+        WorkItemUpdatePayload: {
+          type: "object",
+          properties: {
+            assigneeId: {
+              type: "string",
+              format: "uuid",
+              description: "Person ID assigned to this work item",
+            },
+            role: {
+              type: "string",
+              enum: ["PM", "Designer", "Dev", "No-code", "QA"],
+              description: "Role for this work item",
+            },
+            title: {
+              type: "string",
+              description: "Work item title",
+            },
+            memo: {
+              type: "string",
+              nullable: true,
+              description: "Additional notes",
+            },
+            start: {
+              type: "string",
+              format: "date",
+              description: "Start date (ISO 8601 format)",
+            },
+            end: {
+              type: "string",
+              format: "date",
+              description: "End date (ISO 8601 format)",
+            },
+            workloadPct: {
+              type: "number",
+              minimum: 0,
+              maximum: 100,
+              description: "Workload percentage (0-100)",
+            },
+            status: {
+              type: "string",
+              enum: ["예정됨", "진행중", "완료됨", "지연됨"],
+              description: "Work item status",
+            },
+            estimatedWorkAmount: {
+              type: "number",
+              nullable: true,
+              description: "Estimated work amount",
+            },
+            estimatedWorkHours: {
+              type: "number",
+              nullable: true,
+              description: "Estimated work hours",
+            },
+            estimatedCost: {
+              type: "number",
+              nullable: true,
+              description: "Estimated cost",
+            },
+          },
+        },
+      },
+    },
+    paths: {
+      "/milestones": {
+        get: {
+          tags: ["Milestones"],
+          summary: "Get milestones by contract",
+          description: "Retrieve all milestones for a specific contract",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: "contractId",
+              in: "query",
+              required: true,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Contract ID to filter milestones",
+            },
+          ],
+          responses: {
+            "200": {
+              description: "List of milestones",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "array",
+                    items: {
+                      $ref: "#/components/schemas/Milestone",
+                    },
+                  },
+                },
+              },
+            },
+            "400": {
+              description: "Bad request - contractId parameter is required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+        post: {
+          tags: ["Milestones"],
+          summary: "Create a new milestone",
+          description: "Create a new milestone for a contract. The contract amount will be automatically updated.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/MilestoneCreatePayload",
+                },
+              },
+            },
+          },
+          responses: {
+            "201": {
+              description: "Milestone created successfully",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Milestone",
+                  },
+                },
+              },
+            },
+            "400": {
+              description: "Bad request - Invalid input",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      "/milestones/{id}": {
+        put: {
+          tags: ["Milestones"],
+          summary: "Update a milestone",
+          description: "Update an existing milestone. The contract amount will be automatically updated.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Milestone ID",
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/MilestoneUpdatePayload",
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "Milestone updated successfully",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Milestone",
+                  },
+                },
+              },
+            },
+            "400": {
+              description: "Bad request - Invalid input",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "404": {
+              description: "Milestone not found",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+        delete: {
+          tags: ["Milestones"],
+          summary: "Delete a milestone",
+          description: "Delete a milestone. The contract amount will be automatically updated.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Milestone ID",
+            },
+          ],
+          responses: {
+            "200": {
+              description: "Milestone deleted successfully",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SuccessResponse",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "404": {
+              description: "Milestone not found",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      "/work-items": {
+        get: {
+          tags: ["Work Items"],
+          summary: "Get work items by project or assignee",
+          description: "Retrieve all work items for a specific project or assignee",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: "projectId",
+              in: "query",
+              required: false,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Project ID to filter work items",
+            },
+            {
+              name: "assigneeId",
+              in: "query",
+              required: false,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Assignee ID to filter work items",
+            },
+          ],
+          responses: {
+            "200": {
+              description: "List of work items",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "array",
+                    items: {
+                      $ref: "#/components/schemas/WorkItem",
+                    },
+                  },
+                },
+              },
+            },
+            "400": {
+              description: "Bad request - projectId or assigneeId parameter is required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+        post: {
+          tags: ["Work Items"],
+          summary: "Create a new work item",
+          description: "Create a new work item for a project. Validates workload percentage to ensure no person exceeds 100% allocation.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/WorkItemCreatePayload",
+                },
+              },
+            },
+          },
+          responses: {
+            "201": {
+              description: "Work item created successfully",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/WorkItem",
+                  },
+                },
+              },
+            },
+            "400": {
+              description: "Bad request - Invalid input or workload exceeds 100%",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      "/work-items/{id}": {
+        put: {
+          tags: ["Work Items"],
+          summary: "Update a work item",
+          description: "Update an existing work item. Validates workload percentage to ensure no person exceeds 100% allocation.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Work item ID",
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/WorkItemUpdatePayload",
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description: "Work item updated successfully",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/WorkItem",
+                  },
+                },
+              },
+            },
+            "400": {
+              description: "Bad request - Invalid input or workload exceeds 100%",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "404": {
+              description: "Work item not found",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
+        delete: {
+          tags: ["Work Items"],
+          summary: "Delete a work item",
+          description: "Delete a work item from a project",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            {
+              name: "id",
+              in: "path",
+              required: true,
+              schema: {
+                type: "string",
+                format: "uuid",
+              },
+              description: "Work item ID",
+            },
+          ],
+          responses: {
+            "200": {
+              description: "Work item deleted successfully",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/SuccessResponse",
+                  },
+                },
+              },
+            },
+            "401": {
+              description: "Unauthorized",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "403": {
+              description: "Forbidden - Project management access required",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "404": {
+              description: "Work item not found",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+            "500": {
+              description: "Internal server error",
+              content: {
+                "application/json": {
+                  schema: {
+                    $ref: "#/components/schemas/Error",
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     },
     security: [

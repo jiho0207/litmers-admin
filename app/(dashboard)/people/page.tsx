@@ -1,22 +1,20 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Plus } from "lucide-react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PeopleFilters } from "@/components/people/people-filters"
 import { PeopleTable } from "@/components/people/people-table"
 import { PersonDetailView } from "@/components/people/person-detail-view"
-import { PersonFormDialog } from "@/components/people/person-form-dialog"
 import { ApprovalList } from "@/components/people/approval-list"
 import { ApprovalDialog } from "@/components/people/approval-dialog"
-import { usePeopleQuery, useCreatePerson, useUpdatePerson } from "@/lib/hooks/api/use-people"
+import { usePeopleQuery, useUpdatePerson } from "@/lib/hooks/api/use-people"
 import { useProjectsQuery, useUpdateProject } from "@/lib/hooks/api/use-projects"
 import { useSettings } from "@/lib/hooks/api/use-settings"
 import { useStore } from "@/lib/hooks/use-store"
 import { usePeopleManagementPermission } from "@/lib/hooks/use-permissions"
+import { useAssignmentNotifications, type AssignmentEvent } from "@/lib/hooks/use-assignment-notifications"
 import type { Person, Project } from "@/lib/types"
 import type { Database } from "@/lib/supabase/types.gen"
 import { useToast } from "@/hooks/use-toast"
@@ -28,12 +26,10 @@ export default function PeoplePage() {
   const { data: projects = [] } = useProjectsQuery()
   const { settings } = useSettings()
   const { auditLogs } = useStore() // TODO: Create useAuditLogsQuery hook
-  const createPerson = useCreatePerson()
   const updatePerson = useUpdatePerson()
   const updateProject = useUpdateProject()
   const { toast } = useToast()
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null)
-  const [dialogOpen, setDialogOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<"people" | "approvals">("people")
   const permission = usePeopleManagementPermission()
   const [pendingCount, setPendingCount] = useState(0)
@@ -43,6 +39,23 @@ export default function PeoplePage() {
     approval: ApprovalRow | null
     mode: "approve" | "reject" | null
   }>({ approval: null, mode: null })
+  const assignmentNotificationHandler = useCallback(
+    (event: AssignmentEvent) => {
+      const person = people.find((p) => p.id === event.workItem.assigneeId)
+      const projectName = projects.find((proj) => proj.id === event.workItem.projectId)?.name ?? "프로젝트"
+      const verbMap: Record<AssignmentEvent["type"], string> = {
+        INSERT: "배정됨",
+        UPDATE: "수정됨",
+        DELETE: "삭제됨",
+      }
+      toast({
+        title: "작업 배정 알림",
+        description: `${person?.name ?? "담당자"} · ${projectName} · ${event.workItem.title} ${verbMap[event.type]}`,
+      })
+    },
+    [people, projects, toast],
+  )
+  useAssignmentNotifications(assignmentNotificationHandler, true)
 
   const [filters, setFilters] = useState({
     search: "",
@@ -84,29 +97,6 @@ export default function PeoplePage() {
 
   const handleRowClick = (person: Person) => {
     setSelectedPerson(person)
-  }
-
-  const handleCreate = async (personData: Omit<Person, "id" | "createdAt" | "updatedAt">) => {
-    try {
-      const newPerson: Person = {
-        ...personData,
-        id: crypto.randomUUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      await createPerson.mutateAsync(newPerson)
-      toast({
-        title: "Registration Complete",
-        description: "New workforce member has been registered.",
-      })
-      setDialogOpen(false)
-    } catch (error) {
-      toast({
-        title: "Registration Failed",
-        description: error instanceof Error ? error.message : "Failed to register workforce member.",
-        variant: "destructive",
-      })
-    }
   }
 
   const handleUpdate = async (personId: string, updates: Partial<Person>) => {
@@ -189,12 +179,15 @@ export default function PeoplePage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-foreground">Workforce Management</h1>
-          <p className="text-sm text-muted-foreground mt-1">Total {filteredPeople.length} members</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Total {filteredPeople.length} members
+            {showApprovalTab && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                (인력 추가는 승인 프로세스를 통해서만 가능합니다)
+              </span>
+            )}
+          </p>
         </div>
-        <Button className="gap-2" onClick={() => setDialogOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add Member
-        </Button>
       </div>
 
       {showApprovalTab ? (
@@ -226,7 +219,6 @@ export default function PeoplePage() {
         peopleContent
       )}
 
-      <PersonFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSubmit={handleCreate} />
       <ApprovalDialog
         approval={approvalDialogState.approval}
         mode={approvalDialogState.mode}

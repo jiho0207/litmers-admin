@@ -178,7 +178,11 @@ class DataStore {
 
   // Project operations
   addProject(project: Project, actor = "system") {
-    this.projects.push(project)
+    const normalizedProject: Project = {
+      ...project,
+      workItems: (project.workItems || []).map((item) => ({ ...item, projectId: project.id })),
+    }
+    this.projects.push(normalizedProject)
     this.createAuditLog("Project", project.id, "CREATE", actor)
     this.notify()
   }
@@ -187,16 +191,22 @@ class DataStore {
     const index = this.projects.findIndex((p) => p.id === id)
     if (index !== -1) {
       const old = this.projects[index]
+       const normalizedUpdates: Partial<Project> = {
+         ...updates,
+         ...(updates.workItems
+           ? { workItems: updates.workItems.map((item) => ({ ...item, projectId: id })) }
+           : {}),
+       }
       const diff: AuditDiff[] = []
-      Object.keys(updates).forEach((key) => {
+      Object.keys(normalizedUpdates).forEach((key) => {
         if (
           key !== "updatedAt" &&
-          JSON.stringify(old[key as keyof Project]) !== JSON.stringify(updates[key as keyof Project])
+          JSON.stringify(old[key as keyof Project]) !== JSON.stringify(normalizedUpdates[key as keyof Project])
         ) {
-          diff.push({ field: key, before: old[key as keyof Project], after: updates[key as keyof Project] })
+          diff.push({ field: key, before: old[key as keyof Project], after: normalizedUpdates[key as keyof Project] })
         }
       })
-      this.projects[index] = { ...old, ...updates, updatedAt: new Date() }
+      this.projects[index] = { ...old, ...normalizedUpdates, updatedAt: new Date() }
       this.createAuditLog("Project", id, "UPDATE", actor, diff)
       this.notify()
     }

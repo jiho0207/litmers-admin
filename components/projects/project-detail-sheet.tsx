@@ -31,7 +31,7 @@ export function ProjectDetailSheet({
 
   if (!project) return null
 
-  const contract = contracts.find((c) => c.id === project.contractId)
+  const contract = contracts.find((c) => project.contractIds.includes(c.id)) // Changed: contractIds is now an array
 
   const handleDeleteWorkItem = (workItemId: string) => {
     const updatedWorkItems = project.workItems.filter((w) => w.id !== workItemId)

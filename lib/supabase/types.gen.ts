@@ -191,6 +191,7 @@ export type Database = {
           id: string
           notes: string | null
           pm_owner_id: string | null
+          project_id: string | null
           project_name: string
           project_types: string[]
           sales_owner_id: string
@@ -211,6 +212,7 @@ export type Database = {
           id?: string
           notes?: string | null
           pm_owner_id?: string | null
+          project_id?: string | null
           project_name: string
           project_types?: string[]
           sales_owner_id: string
@@ -231,6 +233,7 @@ export type Database = {
           id?: string
           notes?: string | null
           pm_owner_id?: string | null
+          project_id?: string | null
           project_name?: string
           project_types?: string[]
           sales_owner_id?: string
@@ -251,6 +254,13 @@ export type Database = {
             columns: ["pm_owner_id"]
             isOneToOne: false
             referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -403,7 +413,7 @@ export type Database = {
       }
       projects: {
         Row: {
-          contract_id: string
+          contract_ids: string[] | null
           created_at: string
           id: string
           name: string
@@ -411,7 +421,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          contract_id: string
+          contract_ids?: string[] | null
           created_at?: string
           id?: string
           name: string
@@ -419,22 +429,14 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          contract_id?: string
+          contract_ids?: string[] | null
           created_at?: string
           id?: string
           name?: string
           status?: Database["public"]["Enums"]["project_status"]
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "projects_contract_id_fkey"
-            columns: ["contract_id"]
-            isOneToOne: false
-            referencedRelation: "contracts"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       settings: {
         Row: {
@@ -474,40 +476,52 @@ export type Database = {
           assignee_id: string
           created_at: string
           end_date: string | null
+          estimated_cost: number
+          estimated_work_amount: number
+          estimated_work_hours: number
           id: string
           memo: string | null
           project_id: string
           role: Database["public"]["Enums"]["work_role"]
           start_date: string | null
+          status: Database["public"]["Enums"]["work_item_status"]
           title: string
           updated_at: string
-          workload_pct: number | null
+          workload_pct: number
         }
         Insert: {
           assignee_id: string
           created_at?: string
           end_date?: string | null
+          estimated_cost?: number
+          estimated_work_amount?: number
+          estimated_work_hours?: number
           id?: string
           memo?: string | null
           project_id: string
           role: Database["public"]["Enums"]["work_role"]
           start_date?: string | null
+          status?: Database["public"]["Enums"]["work_item_status"]
           title: string
           updated_at?: string
-          workload_pct?: number | null
+          workload_pct?: number
         }
         Update: {
           assignee_id?: string
           created_at?: string
           end_date?: string | null
+          estimated_cost?: number
+          estimated_work_amount?: number
+          estimated_work_hours?: number
           id?: string
           memo?: string | null
           project_id?: string
           role?: Database["public"]["Enums"]["work_role"]
           start_date?: string | null
+          status?: Database["public"]["Enums"]["work_item_status"]
           title?: string
           updated_at?: string
-          workload_pct?: number | null
+          workload_pct?: number
         }
         Relationships: [
           {
@@ -522,6 +536,100 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_item_templates: {
+        Row: {
+          created_at: string
+          id: string
+          items: Json
+          name: string
+          project_types: string[]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          items?: Json
+          name: string
+          project_types?: string[]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          items?: Json
+          name?: string
+          project_types?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      time_entries: {
+        Row: {
+          actual_hours: number
+          assignee_id: string
+          created_at: string
+          date: string
+          expected_hours: number
+          id: string
+          is_modified: boolean
+          notes: string | null
+          project_id: string
+          status: string | null
+          updated_at: string
+          work_item_id: string | null
+        }
+        Insert: {
+          actual_hours?: number
+          assignee_id: string
+          created_at?: string
+          date: string
+          expected_hours?: number
+          id?: string
+          is_modified?: boolean
+          notes?: string | null
+          project_id: string
+          status?: string | null
+          updated_at?: string
+          work_item_id?: string | null
+        }
+        Update: {
+          actual_hours?: number
+          assignee_id?: string
+          created_at?: string
+          date?: string
+          expected_hours?: number
+          id?: string
+          is_modified?: boolean
+          notes?: string | null
+          project_id?: string
+          status?: string | null
+          updated_at?: string
+          work_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_entries_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_entries_work_item_id_fkey"
+            columns: ["work_item_id"]
+            isOneToOne: false
+            referencedRelation: "work_items"
             referencedColumns: ["id"]
           },
         ]
@@ -768,6 +876,7 @@ export type Database = {
       milestone_kind: "선금" | "중도금" | "잔금"
       person_role: "PM" | "Designer" | "Dev" | "No-code" | "QA" | "Sales"
       project_status: "계획" | "진행" | "완료" | "보류"
+      work_item_status: "예정됨" | "진행중" | "완료됨" | "지연됨"
       work_role: "PM" | "Designer" | "Dev" | "No-code" | "QA"
     }
     CompositeTypes: {

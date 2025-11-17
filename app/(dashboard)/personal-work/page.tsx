@@ -1,26 +1,25 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
+import { useState, useMemo, useEffect, useCallback } from "react"
 import { useStore } from "@/lib/hooks/use-store"
 import { useSettings } from "@/lib/hooks/api/use-settings"
-import { dataStore } from "@/lib/store"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Pencil, Check, X } from "lucide-react"
+import { Plus, Pencil } from "lucide-react"
 import { formatDate } from "@/lib/utils/format"
 import { ExtraWorkDialog } from "@/components/personal-work/extra-work-dialog"
 import { TimelineCalendar } from "@/components/personal-work/timeline-calendar"
-import type { TimeEntry, WorkItem, WorkItemActual } from "@/lib/types"
+import { TimeEntryDialog } from "@/components/personal-work/time-entry-dialog"
+import { BulkTimeEntryDialog } from "@/components/personal-work/bulk-time-entry-dialog"
+import type { TimeEntry, WorkItem, Project } from "@/lib/types"
 
 export default function PersonalWorkPage() {
-  const { projects, people, timeEntries } = useStore()
+  const { projects, people, store } = useStore()
   const { settings: remoteSettings } = useSettings()
   const settings =
-    remoteSettings ??
-    dataStore.settings ?? {
+    remoteSettings ?? {
       projectTypes: [],
       devModes: [],
       tags: [],
@@ -30,10 +29,15 @@ export default function PersonalWorkPage() {
   const [selectedDate, setSelectedDate] = useState(new Date())
   const [selectedPersonId, setSelectedPersonId] = useState<string>("person-1")
   const [extraWorkDialogOpen, setExtraWorkDialogOpen] = useState(false)
-  const [editingRowId, setEditingRowId] = useState<string | null>(null)
-  const [editingValue, setEditingValue] = useState<number>(0)
   const [hiddenWorkItems, setHiddenWorkItems] = useState<Set<string>>(new Set())
   const [showHidden, setShowHidden] = useState(false)
+  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([])
+  const [timeEntriesLoading, setTimeEntriesLoading] = useState(false)
+  const [timeEntryDialogOpen, setTimeEntryDialogOpen] = useState(false)
+  const [bulkDialogOpen, setBulkDialogOpen] = useState(false)
+  const [activeWorkItem, setActiveWorkItem] = useState<(WorkItem & { project: Project }) | null>(null)
+  const [bulkWorkItem, setBulkWorkItem] = useState<(WorkItem & { project: Project }) | null>(null)
+  const [workItemAggregates, setWorkItemAggregates] = useState<Record<string, number>>({})
 
   const formatDateShort = (date: Date): string => {
     const year = date.getFullYear()
@@ -47,8 +51,8 @@ export default function PersonalWorkPage() {
   }
 
   const getActualHours = (workItem: WorkItem, dateStr: string): number => {
-    const actual = (workItem.actuals || []).find((a) => a.date === dateStr)
-    return actual?.hours || 0
+    const entry = timeEntries.find((e) => e.workItemId === workItem.id && e.date === dateStr)
+    return entry?.actualHours ?? 0
   }
 
   const getTaskStatus = (workItem: WorkItem): "Scheduled" | "In Progress" | "Completed" | "Delayed" => {
@@ -81,11 +85,27 @@ export default function PersonalWorkPage() {
     return days
   }, [selectedDate])
 
-  const myWorkItems = useMemo(() => {
+  const myWorkItems = useMemo<Array<WorkItem & { project: Project }>>(() => {
     return projects.flatMap((project) =>
       (project.workItems || []).filter((wi) => wi.assigneeId === selectedPersonId).map((wi) => ({ ...wi, project })),
     )
   }, [projects, selectedPersonId])
+
+  const refreshAggregates = useCallback(async () => {
+    if (!store) return
+    const totals: Record<string, number> = {}
+    await Promise.all(
+      myWorkItems.map(async (wi) => {
+        const entries = await store.getTimeEntriesForWorkItem(wi.id)
+        totals[wi.id] = entries.reduce((sum, entry) => sum + entry.actualHours, 0)
+      }),
+    )
+    setWorkItemAggregates(totals)
+  }, [store, myWorkItems])
+
+  useEffect(() => {
+    void refreshAggregates()
+  }, [refreshAggregates])
 
   const workItemsForDate = useMemo(() => {
     const dateStr = formatDate(selectedDate).split(" ")[0]
@@ -99,12 +119,25 @@ export default function PersonalWorkPage() {
 
   const extraWorkForDate = useMemo(() => {
     const dateStr = formatDate(selectedDate).split(" ")[0]
-    return (timeEntries || []).filter(
-      (e) => e.assigneeId === selectedPersonId && e.date === dateStr && e.status === "추가됨",
-    )
+    return timeEntries.filter((e) => e.assigneeId === selectedPersonId && e.date === dateStr && e.status === "EXTRA")
   }, [timeEntries, selectedPersonId, selectedDate])
 
   const selectedDateStr = useMemo(() => formatDate(selectedDate).split(" ")[0], [selectedDate])
+
+  const refreshDailyEntries = useCallback(async () => {
+    if (!store) return
+    setTimeEntriesLoading(true)
+    try {
+      const entries = await store.getTimeEntriesForDate(selectedPersonId, selectedDateStr)
+      setTimeEntries(entries)
+    } finally {
+      setTimeEntriesLoading(false)
+    }
+  }, [store, selectedPersonId, selectedDateStr])
+
+  useEffect(() => {
+    void refreshDailyEntries()
+  }, [refreshDailyEntries])
 
   const totalExpected = useMemo(() => {
     return workItemsForDate.reduce((sum, wi) => sum + calculateExpectedHours(wi), 0)
@@ -126,158 +159,6 @@ export default function PersonalWorkPage() {
     return (timeEntries || []).find((e) => e.workItemId === workItemId && e.date === selectedDateStr) || null
   }
 
-  const handleTimeEntryUpdate = (workItemId: string, actualHours: number) => {
-    const existingEntry = getTimeEntry(workItemId)
-    const workItem = myWorkItems.find((wi) => wi.id === workItemId)
-
-    if (!workItem) return
-
-    const expectedHours = calculateExpectedHours(workItem)
-
-    if (existingEntry) {
-      dataStore.updateTimeEntry(existingEntry.id, {
-        actualHours,
-        isModified: true,
-        updatedAt: new Date(),
-      })
-    } else {
-      const newEntry: TimeEntry = {
-        id: `time-${Date.now()}-${Math.random()}`,
-        workItemId,
-        projectId: workItem.project.id,
-        assigneeId: selectedPersonId,
-        date: selectedDateStr,
-        expectedHours,
-        actualHours,
-        isModified: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-      dataStore.addTimeEntry(newEntry)
-    }
-  }
-
-  const handleAddExtraWork = (projectId: string, description: string, actualHours: number) => {
-    const project = projects.find((p) => p.id === projectId)
-
-    if (!project) return
-
-    const newEntry: TimeEntry = {
-      id: `time-${Date.now()}-${Math.random()}`,
-      workItemId: `extra-${Date.now()}`,
-      projectId,
-      assigneeId: selectedPersonId,
-      date: selectedDateStr,
-      expectedHours: 0,
-      actualHours,
-      isModified: false,
-      notes: description,
-      status: "추가됨",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }
-    dataStore.addTimeEntry(newEntry)
-  }
-
-  const handleStartEdit = (workItemId: string, currentValue: number) => {
-    setEditingRowId(workItemId)
-    setEditingValue(currentValue)
-  }
-
-  const handleSaveEdit = (workItemId: string) => {
-    const workItem = myWorkItems.find((wi) => wi.id === workItemId)
-    if (!workItem) {
-      console.log("[v0] Work item not found:", workItemId)
-      return
-    }
-
-    console.log("[v0] Saving actual hours:", {
-      workItemId,
-      projectId: workItem.project.id,
-      date: selectedDateStr,
-      hours: editingValue,
-    })
-
-    handleActualHoursUpdate(workItem.project.id, workItemId, editingValue)
-    setEditingRowId(null)
-
-    setTimeout(() => {
-      const updatedProject = projects.find((p) => p.id === workItem.project.id)
-      const updatedWorkItem = updatedProject?.workItems?.find((wi) => wi.id === workItemId)
-      console.log("[v0] Updated actuals after save:", updatedWorkItem?.actuals)
-      console.log(
-        "[v0] Progress bar should now show:",
-        (updatedWorkItem?.actuals || [])
-          .filter((a) => new Date(a.date) <= new Date())
-          .reduce((sum, a) => sum + a.hours, 0),
-      )
-    }, 100)
-  }
-
-  const handleCancelEdit = () => {
-    setEditingRowId(null)
-    setEditingValue(0)
-  }
-
-  const handleCompleteTask = (projectId: string, workItemId: string) => {
-    const project = projects.find((p) => p.id === projectId)
-    if (!project) return
-
-    const workItemIndex = (project.workItems || []).findIndex((wi) => wi.id === workItemId)
-    if (workItemIndex === -1) return
-
-    const updatedWorkItems = [...(project.workItems || [])]
-    const currentStatus = updatedWorkItems[workItemIndex].status
-
-    updatedWorkItems[workItemIndex] = {
-      ...updatedWorkItems[workItemIndex],
-      status: currentStatus === "완료됨" ? undefined : "완료됨",
-    }
-
-    dataStore.updateProject(projectId, { workItems: updatedWorkItems })
-  }
-
-  const handleActualHoursUpdate = (projectId: string, workItemId: string, hours: number) => {
-    const project = projects.find((p) => p.id === projectId)
-    if (!project) {
-      console.log("[v0] Project not found:", projectId)
-      return
-    }
-
-    const workItemIndex = (project.workItems || []).findIndex((wi) => wi.id === workItemId)
-    if (workItemIndex === -1) {
-      console.log("[v0] Work item not found in project:", workItemId)
-      return
-    }
-
-    const workItem = project.workItems![workItemIndex]
-    const actuals = workItem.actuals || []
-    const actualIndex = actuals.findIndex((a) => a.date === selectedDateStr)
-
-    let updatedActuals: WorkItemActual[]
-    if (actualIndex !== -1) {
-      updatedActuals = [...actuals]
-      updatedActuals[actualIndex] = { ...updatedActuals[actualIndex], hours }
-      console.log("[v0] Updated existing actual:", updatedActuals[actualIndex])
-    } else {
-      updatedActuals = [...actuals, { date: selectedDateStr, hours }]
-      console.log("[v0] Added new actual:", { date: selectedDateStr, hours })
-    }
-
-    const updatedWorkItems = [...(project.workItems || [])]
-    updatedWorkItems[workItemIndex] = {
-      ...updatedWorkItems[workItemIndex],
-      actuals: updatedActuals,
-    }
-
-    console.log("[v0] Updating project with new work items, total actuals:", updatedActuals.length)
-    console.log(
-      "[v0] Cumulative hours should be:",
-      updatedActuals.filter((a) => new Date(a.date) <= new Date()).reduce((sum, a) => sum + a.hours, 0),
-    )
-
-    dataStore.updateProject(project.id, { workItems: updatedWorkItems })
-  }
 
   const toggleHideWorkItem = (workItemId: string) => {
     setHiddenWorkItems((prev) => {
@@ -291,44 +172,142 @@ export default function PersonalWorkPage() {
     })
   }
 
-  useEffect(() => {
-    const dateStr = formatDate(selectedDate).split(" ")[0]
-
-    // Get work items for this date
-    const itemsForDate = myWorkItems.filter((wi) => {
-      const start = new Date(wi.start)
-      const end = new Date(wi.end)
-      const selected = new Date(selectedDate)
-      return selected >= start && selected <= end
-    })
-
-    itemsForDate.forEach((wi) => {
-      const project = projects.find((p) => p.id === wi.project.id)
-      if (!project) return
-
-      const workItemIndex = (project.workItems || []).findIndex((item) => item.id === wi.id)
-      if (workItemIndex === -1) return
-
-      const actuals = wi.actuals || []
-      const existingActual = actuals.find((a) => a.date === dateStr)
-
-      if (!existingActual) {
-        const expectedHours = (settings.workHoursPerDay * wi.workloadPct) / 100
-        const newActual: WorkItemActual = {
-          date: dateStr,
-          hours: expectedHours,
+  const saveTimeEntry = useCallback(
+    async (workItem: WorkItem & { project: Project }, hours: number, notes?: string) => {
+      if (!store) return
+      const existing = timeEntries.find((entry) => entry.workItemId === workItem.id && entry.date === selectedDateStr)
+      const expectedHours = calculateExpectedHours(workItem)
+      const isModified = Math.abs(hours - expectedHours) > 0.01
+      if (existing) {
+        await store.updateTimeEntry(existing.id, {
+          actualHours: hours,
+          expectedHours,
+          isModified,
+          notes,
+          status: workItem.status,
+        })
+      } else {
+        const payload: TimeEntry = {
+          id: crypto.randomUUID(),
+          workItemId: workItem.id,
+          projectId: workItem.project.id,
+          assigneeId: selectedPersonId,
+          date: selectedDateStr,
+          expectedHours,
+          actualHours: hours,
+          isModified,
+          notes,
+          status: workItem.status,
+          createdAt: new Date(),
+          updatedAt: new Date(),
         }
-
-        const updatedWorkItems = [...(project.workItems || [])]
-        updatedWorkItems[workItemIndex] = {
-          ...updatedWorkItems[workItemIndex],
-          actuals: [...actuals, newActual],
-        }
-
-        dataStore.updateProject(project.id, { workItems: updatedWorkItems })
+        await store.addTimeEntry(payload)
       }
-    })
-  }, [selectedDate, myWorkItems, projects, settings.workHoursPerDay])
+    },
+    [store, timeEntries, selectedDateStr, selectedPersonId, settings.workHoursPerDay],
+  )
+
+  const saveBulkEntries = useCallback(
+    async (workItem: WorkItem & { project: Project }, entries: Array<{ date: string; hours: number }>) => {
+      if (!store) return
+      const existingEntries = await store.getTimeEntriesForWorkItem(workItem.id)
+      const entryMap = new Map(existingEntries.map((entry) => [entry.date, entry]))
+      const expectedHours = calculateExpectedHours(workItem)
+      for (const entry of entries) {
+        const isModified = Math.abs(entry.hours - expectedHours) > 0.01
+        const existing = entryMap.get(entry.date)
+        if (existing) {
+          await store.updateTimeEntry(existing.id, {
+            actualHours: entry.hours,
+            expectedHours,
+            isModified,
+            status: workItem.status,
+          })
+        } else {
+          await store.addTimeEntry({
+            id: crypto.randomUUID(),
+            workItemId: workItem.id,
+            projectId: workItem.project.id,
+            assigneeId: selectedPersonId,
+            date: entry.date,
+            expectedHours,
+            actualHours: entry.hours,
+            isModified,
+            status: workItem.status,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          })
+        }
+      }
+    },
+    [store, selectedPersonId, settings.workHoursPerDay],
+  )
+
+  const handleAddExtraWork = useCallback(
+    async (projectId: string, description: string, actualHours: number) => {
+      if (!store) return
+      const entry: TimeEntry = {
+        id: crypto.randomUUID(),
+        projectId,
+        assigneeId: selectedPersonId,
+        date: selectedDateStr,
+        expectedHours: 0,
+        actualHours,
+        isModified: true,
+        notes: description,
+        status: "EXTRA",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+      await store.addTimeEntry(entry)
+      await refreshDailyEntries()
+      await refreshAggregates()
+    },
+    [store, selectedPersonId, selectedDateStr, refreshDailyEntries, refreshAggregates],
+  )
+
+  const handleCompleteTask = useCallback(
+    async (projectId: string, workItemId: string) => {
+      if (!store) return
+      const project = projects.find((p) => p.id === projectId)
+      if (!project) return
+      const workItem = project.workItems?.find((wi) => wi.id === workItemId)
+      if (!workItem) return
+      const nextStatus = workItem.status === "완료됨" ? undefined : "완료됨"
+      await store.updateWorkItem(projectId, workItemId, { status: nextStatus })
+      await refreshAggregates()
+    },
+    [projects, store, refreshAggregates],
+  )
+
+  const openTimeEntryDialog = (workItem: WorkItem & { project: Project }) => {
+    setActiveWorkItem(workItem)
+    setTimeEntryDialogOpen(true)
+  }
+
+  const openBulkEntryDialog = (workItem: WorkItem & { project: Project }) => {
+    setBulkWorkItem(workItem)
+    setBulkDialogOpen(true)
+  }
+
+  const handleSingleEntrySave = async (hours: number, notes?: string) => {
+    if (!activeWorkItem) return
+    await saveTimeEntry(activeWorkItem, hours, notes)
+    await refreshDailyEntries()
+    await refreshAggregates()
+    setTimeEntryDialogOpen(false)
+    setActiveWorkItem(null)
+  }
+
+  const handleBulkEntrySave = async (entries: Array<{ date: string; hours: number }>) => {
+    if (!bulkWorkItem) return
+    await saveBulkEntries(bulkWorkItem, entries)
+    await refreshDailyEntries()
+    await refreshAggregates()
+    setBulkDialogOpen(false)
+    setBulkWorkItem(null)
+  }
+
 
   const groupedWorkItems = useMemo(() => {
     return projects
@@ -406,54 +385,24 @@ export default function PersonalWorkPage() {
                   {workItemsForDate.map((wi) => {
                     const expectedHours = calculateExpectedHours(wi)
                     const actualHours = getActualHours(wi, selectedDateStr)
-                    const isEditing = editingRowId === wi.id
-
                     return (
                       <tr key={wi.id} className="border-b">
                         <td className="p-3 text-sm">{wi.project.name}</td>
                         <td className="p-3 text-sm">{wi.title}</td>
                         <td className="p-3 text-right text-sm">{wi.workloadPct}%</td>
                         <td className="p-3 text-right text-sm">{expectedHours.toFixed(1)}h</td>
-                        <td className="p-3 text-right">
-                          {isEditing ? (
-                            <Input
-                              type="number"
-                              step="0.1"
-                              min="0"
-                              value={editingValue}
-                              onChange={(e) => setEditingValue(Number.parseFloat(e.target.value) || 0)}
-                              className="w-20 text-right"
-                              autoFocus
-                            />
-                          ) : (
-                            <span className="text-sm">{actualHours.toFixed(1)}h</span>
-                          )}
+                        <td className="p-3 text-right text-sm">
+                          {timeEntriesLoading ? <span className="text-muted-foreground">Loading...</span> : `${actualHours.toFixed(1)}h`}
                         </td>
                         <td className="p-3 text-center">
-                          {isEditing ? (
-                            <div className="flex items-center justify-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleSaveEdit(wi.id)}
-                                className="h-8 w-8 p-0"
-                              >
-                                <Check className="h-4 w-4 text-green-600" />
-                              </Button>
-                              <Button variant="ghost" size="sm" onClick={handleCancelEdit} className="h-8 w-8 p-0">
-                                <X className="h-4 w-4 text-red-600" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleStartEdit(wi.id, actualHours)}
-                              className="h-8 w-8 p-0"
-                            >
+                          <div className="flex items-center justify-center gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => openTimeEntryDialog(wi)} className="h-8 w-8 p-0">
                               <Pencil className="h-4 w-4" />
                             </Button>
-                          )}
+                            <Button variant="ghost" size="sm" onClick={() => openBulkEntryDialog(wi)} className="h-8 w-8 p-0">
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     )
@@ -543,9 +492,7 @@ export default function PersonalWorkPage() {
                       totalAllowedHours,
                     )
 
-                    const actualCumulativeHours = (wi.actuals || [])
-                      .filter((a) => new Date(a.date) <= today)
-                      .reduce((sum, a) => sum + a.hours, 0)
+                    const actualCumulativeHours = workItemAggregates[wi.id] ?? 0
 
                     const actualPct = Math.min((actualCumulativeHours / totalAllowedHours) * 100, 100)
                     const expectedPct = Math.min((expectedCumulativeHours / totalAllowedHours) * 100, 100)
@@ -649,6 +596,42 @@ export default function PersonalWorkPage() {
         selectedDate={selectedDateStr}
         onAdd={handleAddExtraWork}
       />
+      {activeWorkItem && (
+        <TimeEntryDialog
+          open={timeEntryDialogOpen}
+          onOpenChange={(open) => {
+            setTimeEntryDialogOpen(open)
+            if (!open) setActiveWorkItem(null)
+          }}
+          workItem={activeWorkItem}
+          date={selectedDateStr}
+          defaultHours={calculateExpectedHours(activeWorkItem)}
+          existingHours={
+            timeEntries.find(
+              (entry) => entry.workItemId === activeWorkItem.id && entry.date === selectedDateStr,
+            )?.actualHours
+          }
+          existingNotes={
+            timeEntries.find(
+              (entry) => entry.workItemId === activeWorkItem.id && entry.date === selectedDateStr,
+            )?.notes
+          }
+          onSave={handleSingleEntrySave}
+        />
+      )}
+      {bulkWorkItem && (
+        <BulkTimeEntryDialog
+          open={bulkDialogOpen}
+          onOpenChange={(open) => {
+            setBulkDialogOpen(open)
+            if (!open) setBulkWorkItem(null)
+          }}
+          workItem={bulkWorkItem}
+          initialDate={selectedDateStr}
+          settings={settings}
+          onSubmit={handleBulkEntrySave}
+        />
+      )}
     </div>
   )
 }

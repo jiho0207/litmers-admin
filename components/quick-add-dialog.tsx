@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Building2, FolderPlus, ListTodo, DollarSign } from "lucide-react"
@@ -87,7 +87,7 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
 
     const updatedProject = {
       ...project,
-      workItems: [...(project.workItems || []), { ...workItem, id: crypto.randomUUID() }],
+      workItems: [...(project.workItems || []), { ...workItem, id: crypto.randomUUID(), projectId: project.id }],
     }
 
     dataStore.updateProject(updatedProject)
@@ -124,6 +124,17 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
     setShowProjectSelector(false)
     setWorkItemDialogOpen(true)
   }
+
+  const workItemsAcrossProjects = useMemo(
+    () =>
+      projects.flatMap((project) =>
+        (project.workItems || []).map((item) => ({
+          ...item,
+          projectId: item.projectId ?? project.id,
+        })),
+      ),
+    [projects],
+  )
 
   const quickAddOptions = [
     {
@@ -242,6 +253,7 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
           onOpenChange={setWorkItemDialogOpen}
           people={people}
           settings={settings}
+          existingWorkItems={workItemsAcrossProjects}
           onSubmit={handleAddWorkItem}
         />
       )}

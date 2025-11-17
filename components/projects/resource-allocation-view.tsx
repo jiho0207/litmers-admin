@@ -178,6 +178,7 @@ export function ResourceAllocationView() {
 
                       const totalCapacity = filteredPeople.length * 1.0
                       const remaining = totalCapacity - totalScheduled
+                      const isOverallocatedDay = remaining < 0
 
                       return (
                         <tr
@@ -188,6 +189,8 @@ export function ResourceAllocationView() {
                             isWeekendDay
                               ? "bg-gray-100 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(0,0,0,0.03)_10px,rgba(0,0,0,0.03)_20px)]"
                               : ""
+                          } ${
+                            isOverallocatedDay ? "bg-red-50/60" : ""
                           }`}
                         >
                           <td className="p-2 border-r font-medium w-[100px] sticky left-0 bg-background">
@@ -209,17 +212,29 @@ export function ResourceAllocationView() {
                             </div>
                           </td>
                           <td className="p-2 text-center border-r w-[50px]">
-                            <span
-                              className={
-                                remaining < 0
-                                  ? "text-red-600 font-semibold"
-                                  : remaining < 0.5
-                                    ? "text-orange-600"
-                                    : "text-green-600"
-                              }
-                            >
-                              {remaining.toFixed(1)}
-                            </span>
+                            <div className="flex items-center justify-center gap-1">
+                              {isOverallocatedDay && (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <AlertCircle className="h-3.5 w-3.5 text-red-600" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>이 날짜에 리소스가 {Math.abs(remaining).toFixed(1)} 만큼 초과 배정되었습니다.</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
+                              <span
+                                className={
+                                  remaining < 0
+                                    ? "text-red-600 font-semibold"
+                                    : remaining < 0.5
+                                      ? "text-orange-600"
+                                      : "text-green-600"
+                                }
+                              >
+                                {remaining.toFixed(1)}
+                              </span>
+                            </div>
                           </td>
                           <td className="p-2 text-center border-r w-[50px]">{totalScheduled.toFixed(1)}</td>
                           {filteredPeople.map((person) => {

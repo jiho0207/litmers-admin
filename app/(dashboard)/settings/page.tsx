@@ -10,14 +10,36 @@ import { Plus, X } from "lucide-react"
 import { useSettings } from "@/lib/hooks/api/use-settings"
 import { useToast } from "@/hooks/use-toast"
 import { WorkDayCalendar } from "@/components/settings/work-day-calendar"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { usePeopleQuery } from "@/lib/hooks/api/use-people"
+import {
+  useWorkItemTemplates,
+  useCreateWorkItemTemplate,
+  useDeleteWorkItemTemplate,
+} from "@/lib/hooks/api/use-work-item-templates"
+import type { WorkItemTemplateItem } from "@/lib/types"
 
 export default function SettingsPage() {
   const { settings, updateSettings, isUpdating } = useSettings()
   const { toast } = useToast()
+  const { data: people = [] } = usePeopleQuery()
+  const { data: templates = [], isLoading: templatesLoading } = useWorkItemTemplates()
+  const createTemplate = useCreateWorkItemTemplate()
+  const deleteTemplate = useDeleteWorkItemTemplate()
 
   const [newProjectType, setNewProjectType] = useState("")
   const [newDevMode, setNewDevMode] = useState("")
   const [newTag, setNewTag] = useState("")
+  const [templateName, setTemplateName] = useState("")
+  const [templateTypes, setTemplateTypes] = useState<string[]>([])
+  const [templateItems, setTemplateItems] = useState<WorkItemTemplateItem[]>([])
+  const [draftItem, setDraftItem] = useState<WorkItemTemplateItem>({
+    role: "PM",
+    title: "",
+    workloadPct: 100,
+    durationDays: 5,
+  })
 
   const handleAddProjectType = async () => {
     if (!newProjectType.trim() || !settings) return
@@ -190,6 +212,72 @@ export default function SettingsPage() {
     }
   }
 
+  const toggleTemplateType = (type: string) => {
+    setTemplateTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]))
+  }
+
+  const handleAddTemplateItem = () => {
+    if (!draftItem.title.trim()) {
+      toast({
+        title: "Item Title Required",
+        description: "Please enter a task name before adding.",
+        variant: "destructive",
+      })
+      return
+    }
+    setTemplateItems((prev) => [...prev, { ...draftItem, title: draftItem.title.trim() }])
+    setDraftItem({ role: draftItem.role, title: "", workloadPct: 100, durationDays: 5 })
+  }
+
+  const handleRemoveTemplateItem = (index: number) => {
+    setTemplateItems((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const handleCreateTemplate = async () => {
+    if (!templateName.trim()) {
+      toast({ title: "Template Name Required", description: "Please enter a name.", variant: "destructive" })
+      return
+    }
+    if (templateItems.length === 0) {
+      toast({
+        title: "Add Template Items",
+        description: "Add at least one task to the template.",
+        variant: "destructive",
+      })
+      return
+    }
+    try {
+      await createTemplate.mutateAsync({
+        name: templateName.trim(),
+        projectTypes: templateTypes,
+        items: templateItems,
+      })
+      setTemplateName("")
+      setTemplateTypes([])
+      setTemplateItems([])
+      toast({ title: "Template Saved", description: "Work item template created successfully." })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to create template.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleDeleteTemplate = async (id: string) => {
+    try {
+      await deleteTemplate.mutateAsync(id)
+      toast({ title: "Deleted", description: "Template removed." })
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete template.",
+        variant: "destructive",
+      })
+    }
+  }
+
   if (!settings) {
     return (
       <div className="space-y-6">
@@ -352,6 +440,176 @@ export default function SettingsPage() {
                 </Badge>
               ))
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Work Item Templates</CardTitle>
+          <CardDescription>Create reusable task bundles for fast project planning.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Template Name</Label>
+                <Input value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="e.g. Discovery Sprint" />
+              </div>
+              <div className="space-y-2">
+                <Label>Target Project Types</Label>
+                <div className="flex flex-wrap gap-2">
+                  {settings.projectTypes.map((type) => (
+                    <Button
+                      key={type}
+                      type="button"
+                      size="sm"
+                      variant={templateTypes.includes(type) ? "default" : "outline"}
+                      onClick={() => toggleTemplateType(type)}
+                    >
+                      {type}
+                    </Button>
+                  ))}
+                  {settings.projectTypes.length === 0 && <p className="text-xs text-muted-foreground">Define project types first.</p>}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Add Template Item</Label>
+                <div className="space-y-3 rounded-lg border p-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Role</Label>
+                      <Select value={draftItem.role} onValueChange={(value) => setDraftItem((prev) => ({ ...prev, role: value as any }))}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {["PM", "Designer", "Dev", "No-code", "QA", "Sales"].map((role) => (
+                            <SelectItem key={role} value={role}>
+                              {role}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Default Assignee</Label>
+                      <Select
+                        value={draftItem.assigneeId ?? ""}
+                        onValueChange={(value) => setDraftItem((prev) => ({ ...prev, assigneeId: value || undefined }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Unassigned" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Unassigned</SelectItem>
+                          {people.map((person) => (
+                            <SelectItem key={person.id} value={person.id}>
+                              {person.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Task Title</Label>
+                    <Input value={draftItem.title} onChange={(e) => setDraftItem((prev) => ({ ...prev, title: e.target.value }))} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Workload %</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={draftItem.workloadPct}
+                        onChange={(e) => setDraftItem((prev) => ({ ...prev, workloadPct: Number(e.target.value) }))}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Duration (days)</Label>
+                      <Input
+                        type="number"
+                        min="1"
+                        value={draftItem.durationDays}
+                        onChange={(e) => setDraftItem((prev) => ({ ...prev, durationDays: Number(e.target.value) }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Notes</Label>
+                    <Textarea rows={2} value={draftItem.notes ?? ""} onChange={(e) => setDraftItem((prev) => ({ ...prev, notes: e.target.value }))} />
+                  </div>
+                  <Button type="button" size="sm" onClick={handleAddTemplateItem}>
+                    Add Item
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>Template Items</Label>
+                {templateItems.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No items added.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {templateItems.map((item, index) => (
+                      <div key={`${item.title}-${index}`} className="flex items-center justify-between rounded-md border p-2">
+                        <div>
+                          <p className="text-sm font-medium">{item.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.role} · {item.workloadPct}% · {item.durationDays}d
+                          </p>
+                        </div>
+                        <Button size="icon" variant="ghost" onClick={() => handleRemoveTemplateItem(index)}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <Button onClick={handleCreateTemplate} disabled={createTemplate.isPending}>
+                {createTemplate.isPending ? "Saving..." : "Save Template"}
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold">Existing Templates</h3>
+              {templatesLoading ? (
+                <p className="text-sm text-muted-foreground">Loading templates...</p>
+              ) : templates.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No templates created.</p>
+              ) : (
+                templates.map((template) => (
+                  <div key={template.id} className="rounded-lg border p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-semibold">{template.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Types: {template.projectTypes.length ? template.projectTypes.join(", ") : "All"}
+                        </p>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => handleDeleteTemplate(template.id)}>
+                        Delete
+                      </Button>
+                    </div>
+                    <div className="space-y-2">
+                      {template.items.map((item, index) => (
+                        <div key={`${template.id}-${index}`} className="rounded-md bg-muted/40 p-2 text-sm">
+                          <div className="flex items-center justify-between">
+                            <span>{item.title}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {item.role} · {item.workloadPct}% · {item.durationDays}d
+                            </span>
+                          </div>
+                          {item.notes && <p className="text-xs text-muted-foreground mt-1">{item.notes}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
