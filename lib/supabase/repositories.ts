@@ -587,21 +587,73 @@ export async function deletePerson(personId: string) {
 }
 
 export async function fetchProjects() {
+  console.log("🔍 [fetchProjects] Starting project fetch...")
+  
   const client = supabase()
+  
+  // Check auth session
+  try {
+    const { data: { session }, error: sessionError } = await client.auth.getSession()
+    console.log("🔍 [fetchProjects] Auth Session Check:", {
+      hasSession: !!session,
+      userId: session?.user?.id || null,
+      userEmail: session?.user?.email || null,
+      sessionError: sessionError ? {
+        message: sessionError.message,
+        status: sessionError.status,
+      } : null,
+    })
+    
+    if (sessionError) {
+      console.error("❌ [fetchProjects] Session error:", sessionError)
+    }
+  } catch (sessionCheckError) {
+    console.error("❌ [fetchProjects] Failed to check session:", sessionCheckError)
+  }
+  
+  console.log("🔍 [fetchProjects] Querying projects table...")
   const { data: projectRows, error } = await client.from("projects").select("*").order("created_at", { ascending: false })
-  if (error) throw error
+  
+  console.log("🔍 [fetchProjects] Projects query result:", {
+    rowCount: projectRows?.length || 0,
+    error: error ? {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      isRLSError: error.code === "42501" || error.message?.includes("RLS") || error.message?.includes("row-level security"),
+    } : null,
+  })
+  
+  if (error) {
+    console.error("❌ [fetchProjects] Projects query failed:", {
+      code: error.code,
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      isRLSError: error.code === "42501" || error.message?.includes("RLS") || error.message?.includes("row-level security"),
+    })
+    throw error
+  }
 
   const projects = projectRows ?? []
   if (!projects.length) {
+    console.log("⚠️ [fetchProjects] No projects found in database")
     return []
   }
 
+  console.log("✅ [fetchProjects] Found projects:", projects.length)
   const projectIds = projects.map((project) => project.id)
   
   // Get all contract IDs from all projects
   const allContractIds = projects.flatMap((project) => (project.contract_ids as string[]) ?? [])
+  console.log("🔍 [fetchProjects] Fetching related data:", {
+    projectIds: projectIds.length,
+    contractIds: allContractIds.length,
+  })
 
   // Fetch contracts, milestones, and work items
+  console.log("🔍 [fetchProjects] Starting parallel queries for contracts, milestones, work_items...")
   const [
     { data: contractRows, error: contractError },
     { data: milestoneRows, error: milestoneError },
@@ -618,9 +670,45 @@ export async function fetchProjects() {
     client.from("work_items").select("*").in("project_id", projectIds),
   ])
 
-  if (contractError) throw contractError
-  if (milestoneError) throw milestoneError
-  if (workItemError) throw workItemError
+  console.log("🔍 [fetchProjects] Related data query results:", {
+    contracts: {
+      count: contractRows?.length || 0,
+      error: contractError ? {
+        code: contractError.code,
+        message: contractError.message,
+        isRLSError: contractError.code === "42501" || contractError.message?.includes("RLS"),
+      } : null,
+    },
+    milestones: {
+      count: milestoneRows?.length || 0,
+      error: milestoneError ? {
+        code: milestoneError.code,
+        message: milestoneError.message,
+        isRLSError: milestoneError.code === "42501" || milestoneError.message?.includes("RLS"),
+      } : null,
+    },
+    workItems: {
+      count: workItemRows?.length || 0,
+      error: workItemError ? {
+        code: workItemError.code,
+        message: workItemError.message,
+        isRLSError: workItemError.code === "42501" || workItemError.message?.includes("RLS"),
+      } : null,
+    },
+  })
+
+  if (contractError) {
+    console.error("❌ [fetchProjects] Contracts query failed:", contractError)
+    throw contractError
+  }
+  if (milestoneError) {
+    console.error("❌ [fetchProjects] Milestones query failed:", milestoneError)
+    throw milestoneError
+  }
+  if (workItemError) {
+    console.error("❌ [fetchProjects] Work items query failed:", workItemError)
+    throw workItemError
+  }
 
   // Group contracts by project (via contract_ids)
   const contractsByProject = new Map<string, ContractRow[]>()
@@ -650,7 +738,7 @@ export async function fetchProjects() {
     workItemsByProject.get(item.project_id)!.push(item)
   })
 
-  return projects.map((project) => {
+  const mappedProjects = projects.map((project) => {
     // Collect all milestones from all contracts associated with this project
     const projectContractIds = (project.contract_ids as string[]) ?? []
     const projectMilestones = projectContractIds.flatMap((contractId) => milestonesByContract.get(contractId) ?? [])
@@ -662,6 +750,14 @@ export async function fetchProjects() {
       work_items: workItemsByProject.get(project.id) ?? [],
     })
   })
+  
+  console.log("✅ [fetchProjects] Successfully mapped projects:", {
+    total: mappedProjects.length,
+    withContracts: mappedProjects.filter(p => (contractsByProject.get(p.id)?.length || 0) > 0).length,
+    withWorkItems: mappedProjects.filter(p => (workItemsByProject.get(p.id)?.length || 0) > 0).length,
+  })
+  
+  return mappedProjects
 }
 
 async function fetchProjectById(client: Supabase, projectId: string) {
@@ -722,21 +818,28 @@ export async function createProject(project: Project) {
 
 export async function updateProject(projectId: string, updates: Partial<Project>) {
   const client = supabase()
-  const { workItems, ...rest } = updates
+  const { workItems, milestones, createdAt, updatedAt, ...rest } = updates
+  
+  // Build update payload with only provided fields, filtering out undefined
   const projectUpdates: Record<string, unknown> = {}
+  
   if (rest.name !== undefined) projectUpdates.name = rest.name
   if (rest.status !== undefined) projectUpdates.status = rest.status
-  if (rest.contractIds !== undefined) projectUpdates.contract_ids = rest.contractIds // Changed from contractId to contractIds
-  // Note: Other fields (companyId, salesOwnerId, etc.) are now in contracts table and should be updated via updateContract
+  if (rest.contractIds !== undefined) projectUpdates.contract_ids = rest.contractIds
+  if (rest.companyId !== undefined) projectUpdates.company_id = rest.companyId
+  if (rest.pmOwnerId !== undefined) projectUpdates.pm_owner_id = rest.pmOwnerId
+  if (rest.notes !== undefined) projectUpdates.notes = rest.notes
+  
+  // Always update updated_at timestamp
+  projectUpdates.updated_at = new Date().toISOString()
 
-  if (Object.keys(projectUpdates).length > 0) {
+  // Only update if there are fields to update (excluding updated_at)
+  if (Object.keys(projectUpdates).length > 1) {
     const { error } = await client.from("projects").update(projectUpdates).eq("id", projectId)
     if (error) throw error
   }
 
-  // Note: milestones are now associated with contracts, not projects directly
-  // They should be updated via updateContract, not updateProject
-
+  // Handle work items if provided
   if (workItems) {
     await client.from("work_items").delete().eq("project_id", projectId)
     if (workItems.length) {

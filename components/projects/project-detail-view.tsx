@@ -548,11 +548,11 @@ export function ProjectDetailView({
               </div>
             </div>
             <div className="space-y-2">
-              <Label>세일즈 담당</Label>
+              <Label>담당 세일즈</Label>
               <div className="text-sm">{people.find((p) => p.id === project.salesOwnerId)?.name || "-"}</div>
             </div>
             <div className="space-y-2">
-              <Label>PM 담당</Label>
+              <Label>담당 PM</Label>
               <div className="text-sm">{project.pmOwnerId ? people.find((p) => p.id === project.pmOwnerId)?.name || "-" : "-"}</div>
             </div>
             <div className="space-y-2">

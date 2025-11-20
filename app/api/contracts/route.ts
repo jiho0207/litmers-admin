@@ -7,7 +7,7 @@ import { contractCreateSchema } from "@/lib/validators/contract"
 
 function mapContractRow(row: any) {
   const project = row.projects ?? null
-  const projectName = project?.project_name ?? project?.name ?? ""
+  const projectName = project?.name ?? "" // projects table only has 'name' column
   return {
     id: row.id,
     projectId: row.project_id ?? "",
@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
     let query = service
       .from("contracts")
       .select(
-        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, project_name, name, pm_owner_id, company_id)",
+        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, name, pm_owner_id, company_id)",
       )
       .order("created_at", { ascending: false })
 
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
 
     const { data: projectRow, error: projectError } = await service
       .from("projects")
-      .select("id, project_name, name, company_id")
+      .select("id, name, company_id")
       .eq("id", validated.projectId)
       .single()
 
@@ -215,7 +215,7 @@ export async function POST(request: NextRequest) {
     const { data: createdContract, error: fetchError } = await service
       .from("contracts")
       .select(
-        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, project_name, name, pm_owner_id, company_id)",
+        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, name, pm_owner_id, company_id)",
       )
       .eq("id", contractId)
       .single()

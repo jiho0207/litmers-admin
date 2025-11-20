@@ -107,7 +107,7 @@ export interface Milestone {
 
 export interface Project {
   id: string
-  name: string
+  name: string // Only field for project name in DB (NOT project_name or projectName)
   contractIds: string[] // Changed from contractId (single) to contractIds (array)
   status: ProjectStatus
   // Project information (lightweight)

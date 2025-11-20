@@ -18,6 +18,7 @@ import { KPICard } from "@/components/dashboard/kpi-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ProjectCard } from "@/components/projects/project-card"
 import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
@@ -32,6 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useDebounce } from "@/hooks/use-debounce"
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from "recharts"
 import type {
+  Contract,
   ContractType,
   Person,
   PersonRole,
@@ -49,6 +51,7 @@ interface ResourceAllocationViewProps {
   people: Person[]
   settings?: Settings | null
   timeEntries?: TimeEntry[]
+  contracts?: Contract[]
   onSaveFilters?: (filters: ResourceFilterPreferences) => Promise<void>
 }
 
@@ -74,6 +77,7 @@ export function ResourceAllocationView({
   people,
   settings,
   timeEntries = [],
+  contracts = [],
   onSaveFilters,
 }: ResourceAllocationViewProps) {
   const [viewMode, setViewMode] = useState<ResourceViewMode>("table")
@@ -360,6 +364,7 @@ export function ResourceAllocationView({
             people={people}
             personWorkItems={personWorkItems}
             resolvedRange={resolvedRange}
+            contracts={contracts}
           />
         </TabsContent>
 
@@ -1135,25 +1140,10 @@ interface ProjectResourceViewProps {
   people: Person[]
   personWorkItems: Map<string, AssignedItem[]>
   resolvedRange: { from: Date; to: Date }
+  contracts?: Contract[]
 }
 
-function ProjectResourceView({ projects, people, personWorkItems, resolvedRange }: ProjectResourceViewProps) {
-  // Calculate profitability color
-  const getProfitabilityColor = (profitability: number) => {
-    if (profitability >= 70) return "text-emerald-600 font-semibold"
-    if (profitability >= 50) return "text-emerald-500 font-semibold"
-    if (profitability >= 30) return "text-amber-500 font-semibold"
-    if (profitability >= 10) return "text-orange-500 font-semibold"
-    return "text-red-500 font-semibold"
-  }
-
-  const getProfitabilityBgColor = (profitability: number) => {
-    if (profitability >= 70) return "bg-emerald-50 border-emerald-200"
-    if (profitability >= 50) return "bg-emerald-50/50 border-emerald-200/50"
-    if (profitability >= 30) return "bg-amber-50 border-amber-200"
-    if (profitability >= 10) return "bg-orange-50 border-orange-200"
-    return "bg-red-50 border-red-200"
-  }
+function ProjectResourceView({ projects, people, personWorkItems, resolvedRange, contracts = [] }: ProjectResourceViewProps) {
 
   const projectResources = useMemo(() => {
     return projects.map((project) => {
@@ -1170,6 +1160,7 @@ function ProjectResourceView({ projects, people, personWorkItems, resolvedRange 
       let totalWorkload = 0
       let peopleCount = 0
       let totalEstimatedCost = 0
+      let totalActualCost = 0
 
       project.workItems?.forEach((workItem) => {
         if (workItem.assigneeId) {
@@ -1177,12 +1168,13 @@ function ProjectResourceView({ projects, people, personWorkItems, resolvedRange 
           const person = people.find((p) => p.id === workItem.assigneeId)
           if (person) {
             roleCounts[person.role] = (roleCounts[person.role] || 0) + 1
-            totalWorkHours += workItem.estimatedWorkHours || 0
+            totalWorkHours += workItem.estimatedHours || 0
             totalWorkload += workItem.workloadPct || 0
             peopleCount++
           }
         }
         totalEstimatedCost += workItem.estimatedCost || 0
+        totalActualCost += workItem.actualCost || 0
       })
 
       const avgWorkload = peopleCount > 0 ? totalWorkload / peopleCount : 0
@@ -1192,8 +1184,29 @@ function ProjectResourceView({ projects, people, personWorkItems, resolvedRange 
         .join(", ")
 
       // Calculate profitability: 100 * (1 - (예상 비용 / 전체 계약 금액))
-      const contractAmount = project.amount || 0
+      // Sum contract amounts from milestones (each milestone has an amount)
+      const contractAmount = project.milestones?.reduce((sum, m) => sum + m.amount, 0) || 0
       const profitability = contractAmount > 0 ? 100 * (1 - totalEstimatedCost / contractAmount) : 0
+
+      // Calculate financial KPIs - Total Contract Price = sum(milestones.amount) of all contracts in this project
+      const projectContracts = contracts.filter((c) => project.contractIds.includes(c.id))
+      const totalContractPrice = projectContracts.reduce((sum, contract) => {
+        // Sum all milestone amounts for this contract
+        const contractMilestones = contract.milestones || []
+        const contractAmount = contractMilestones.reduce((milestoneSum, milestone) => milestoneSum + milestone.amount, 0)
+        return sum + contractAmount
+      }, 0)
+
+      const expectedProfitability = totalContractPrice > 0 ? 1 - (totalEstimatedCost / totalContractPrice) : 0
+      const realProfitability = totalContractPrice > 0 ? 1 - (totalActualCost / totalContractPrice) : 0
+
+      console.log(`[ResourceAllocationView] Project ${project.id} financial data:`, {
+        totalContractPrice,
+        totalEstimatedCost,
+        totalActualCost,
+        expectedProfitability: (expectedProfitability * 100).toFixed(2) + '%',
+        realProfitability: (realProfitability * 100).toFixed(2) + '%'
+      })
 
       return {
         project,
@@ -1203,89 +1216,37 @@ function ProjectResourceView({ projects, people, personWorkItems, resolvedRange 
         avgWorkload,
         peopleCount,
         profitability,
+        totalContractPrice,
+        expectedProfitability,
+        realProfitability,
       }
     })
-  }, [projects, people, personWorkItems, resolvedRange])
+  }, [projects, people, personWorkItems, contracts])
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {projectResources.map(({ project, assignedPeople, roleDistribution, totalWorkHours, avgWorkload, peopleCount, profitability }) => {
+        {projectResources.map(({ project, assignedPeople, roleDistribution, totalWorkHours, avgWorkload, peopleCount, profitability, totalContractPrice, expectedProfitability, realProfitability }) => {
           const salesOwner = people.find((p) => p.id === project.salesOwnerId)
           const pmOwner = project.pmOwnerId ? people.find((p) => p.id === project.pmOwnerId) : null
 
           return (
-            <Card key={project.id} className={`p-4 border-2 ${getProfitabilityBgColor(profitability)}`}>
-              <div className="space-y-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-semibold text-base">{project.name}</div>
-                    {project.companyId && (
-                      <div className="text-sm text-muted-foreground">Company ID: {project.companyId}</div>
-                    )}
-                    <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                      {salesOwner && (
-                        <div>
-                          <span className="font-medium">Sales: </span>
-                          <span>{salesOwner.name}</span>
-                        </div>
-                      )}
-                      {pmOwner && (
-                        <div>
-                          <span className="font-medium">PM: </span>
-                          <span>{pmOwner.name}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <Badge variant={project.status === "진행" ? "default" : "outline"}>{project.status}</Badge>
-                </div>
-              <div className="space-y-2 text-sm">
-                <div className={`p-2 rounded-md border ${getProfitabilityBgColor(profitability)}`}>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Expected Profitability: </span>
-                    <span className={getProfitabilityColor(profitability)}>
-                      {profitability.toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Assigned: </span>
-                  <span className="font-semibold">{peopleCount} people</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Roles: </span>
-                  <span>{roleDistribution || "None"}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Work Hours: </span>
-                  <span>{totalWorkHours.toFixed(1)}h</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Avg Workload: </span>
-                  <span className={availabilityColor(100 - avgWorkload)}>{avgWorkload.toFixed(1)}%</span>
-                </div>
-              </div>
-              {assignedPeople.length > 0 && (
-                <div className="flex items-center gap-2 pt-2 border-t">
-                  <div className="flex -space-x-2">
-                    {assignedPeople.slice(0, 5).map((person) => (
-                      <div
-                        key={person.id}
-                        className="w-8 h-8 rounded-full bg-primary/10 border-2 border-background flex items-center justify-center text-xs font-semibold"
-                        title={person.name}
-                      >
-                        {person.name.charAt(0)}
-                      </div>
-                    ))}
-                  </div>
-                  {assignedPeople.length > 5 && (
-                    <span className="text-xs text-muted-foreground">+{assignedPeople.length - 5}</span>
-                  )}
-                </div>
-              )}
-            </div>
-          </Card>
+            <ProjectCard
+              key={project.id}
+              project={project}
+              assignedPeople={assignedPeople}
+              roleDistribution={roleDistribution}
+              totalWorkHours={totalWorkHours}
+              avgWorkload={avgWorkload}
+              peopleCount={peopleCount}
+              profitability={profitability}
+              salesOwner={salesOwner}
+              pmOwner={pmOwner}
+              showCompanyId={false}
+              totalContractPrice={totalContractPrice}
+              expectedProfitability={expectedProfitability}
+              realProfitability={realProfitability}
+            />
           )
         })}
       </div>

@@ -26,12 +26,38 @@ import type { Project, Contract, Company } from "@/lib/types"
 import { useToast } from "@/hooks/use-toast"
 
 export default function ProjectsPage() {
-  const { data: projects = [], isLoading: projectsLoading } = useProjectsQuery()
-  const { data: contracts = [] } = useContractsQuery()
+  console.log("🔍 [ProjectsPage] Component rendering...")
+  
+  const { data: projects = [], isLoading: projectsLoading, error: projectsError } = useProjectsQuery()
+  const { data: contracts = [], error: contractsError } = useContractsQuery()
   const { companies } = useCompanies()
-  const { data: people = [] } = usePeopleQuery()
+  const { data: people = [], error: peopleError } = usePeopleQuery()
   const { settings } = useSettings()
   const { auditLogs } = useStore() // TODO: Create useAuditLogsQuery hook
+  
+  // Log errors
+  if (projectsError) {
+    console.error("❌ [ProjectsPage] Projects query error:", {
+      error: projectsError instanceof Error ? {
+        name: projectsError.name,
+        message: projectsError.message,
+        stack: projectsError.stack,
+      } : projectsError,
+    })
+  }
+  if (contractsError) {
+    console.error("❌ [ProjectsPage] Contracts query error:", contractsError)
+  }
+  if (peopleError) {
+    console.error("❌ [ProjectsPage] People query error:", peopleError)
+  }
+  
+  console.log("🔍 [ProjectsPage] Data loaded:", {
+    projects: projects.length,
+    contracts: contracts.length,
+    people: people.length,
+    isLoading: projectsLoading,
+  })
   const createProject = useCreateProject()
   const updateProject = useUpdateProject()
   const deleteProject = useDeleteProject()
@@ -140,6 +166,41 @@ export default function ProjectsPage() {
   const handleProjectFormSubmit = async (values: ProjectFormValues) => {
     if (editingProject) {
       try {
+        // Merge existing project data with form values to preserve all fields
+        const payload = {
+          projectName: values.projectName.trim(),
+          companyId: values.companyId,
+          pmOwnerId: values.pmOwnerId || undefined, // Convert empty string to undefined
+          notes: values.notes || undefined,
+        }
+        
+        console.log("📌 [handleProjectFormSubmit] Updating project with payload:", payload)
+        
+        const response = await fetch(`/api/projects/${editingProject.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+        
+        console.log("📌 [handleProjectFormSubmit] Response status:", response.status, response.statusText)
+        
+        // Parse response body
+        const responseData = await response.json()
+        console.log("📌 [handleProjectFormSubmit] Response data:", responseData)
+        
+        // Check if response is not ok (status 4xx or 5xx)
+        if (!response.ok) {
+          // Extract error message from response
+          const errorMessage = responseData.error || responseData.message || "Failed to update project"
+          const errorDetails = responseData.details ? `\n${JSON.stringify(responseData.details)}` : ""
+          
+          console.error("📌 [handleProjectFormSubmit] API returned error:", errorMessage, errorDetails)
+          throw new Error(errorMessage + errorDetails)
+        }
+        
+        console.log("📌 [handleProjectFormSubmit] Project updated successfully:", responseData)
+        
+        // Invalidate React Query cache to refresh the data
         await updateProject.mutateAsync({
           id: editingProject.id,
           updates: {
@@ -149,6 +210,7 @@ export default function ProjectsPage() {
             notes: values.notes,
           },
         })
+        
         toast({
           title: "Update Complete",
           description: "Project has been updated.",
@@ -156,9 +218,19 @@ export default function ProjectsPage() {
         setDialogOpen(false)
         setEditingProject(null)
       } catch (error) {
+        console.error("📌 [handleProjectFormSubmit] Update failed:", error)
+        
+        // Extract detailed error message
+        let errorMessage = "Failed to update project."
+        if (error instanceof Error) {
+          errorMessage = error.message
+        } else if (typeof error === "string") {
+          errorMessage = error
+        }
+        
         toast({
           title: "Update Failed",
-          description: error instanceof Error ? error.message : "Failed to update project.",
+          description: errorMessage,
           variant: "destructive",
         })
       }
@@ -166,31 +238,24 @@ export default function ProjectsPage() {
     }
 
     try {
-      const newProject: Project = {
-        id: crypto.randomUUID(),
-        name: values.projectName.trim(),
-        contractIds: [],
-        status: "계획",
-        salesOwnerId: "",
-        pmOwnerId: values.pmOwnerId,
-        companyId: values.companyId,
-        projectTypes: [],
-        notes: values.notes,
-        workItems: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      } as Project
-
-      await createProject.mutateAsync(newProject)
+      const result = await createProject.mutateAsync(values)
+      console.log("📌 Project creation completed successfully:", result)
       toast({
         title: "Registration Complete",
         description: "New project has been registered.",
       })
       setDialogOpen(false)
     } catch (error) {
+      console.error("📌 Project creation failed:", error)
+
+      let errorMessage = "프로젝트 등록에 실패했습니다."
+      if (error instanceof Error) {
+        errorMessage = error.message
+      }
+
       toast({
-        title: "Registration Failed",
-        description: error instanceof Error ? error.message : "Failed to register project.",
+        title: "등록 실패",
+        description: errorMessage,
         variant: "destructive",
       })
     }

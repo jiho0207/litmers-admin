@@ -28,6 +28,7 @@ import { dataStore } from "@/lib/store"
 import { useStore } from "@/lib/hooks/use-store"
 import { useMemo } from "react"
 import type { Project, Person, PersonRole } from "@/lib/types"
+import { ProjectCard } from "@/components/projects/project-card"
 
 interface CompanyDetailViewProps {
   company: Company
@@ -83,31 +84,6 @@ export function CompanyDetailView({
     return projects.filter((p) => p.companyId === company.id)
   }, [projects, company.id])
   
-  // Calculate profitability helper functions (same as Status Board > Projects)
-  const getProfitabilityColor = (profitability: number) => {
-    if (profitability >= 70) return "text-emerald-600 font-semibold"
-    if (profitability >= 50) return "text-emerald-500 font-semibold"
-    if (profitability >= 30) return "text-amber-500 font-semibold"
-    if (profitability >= 10) return "text-orange-500 font-semibold"
-    return "text-red-500 font-semibold"
-  }
-
-  const getProfitabilityBgColor = (profitability: number) => {
-    if (profitability >= 70) return "bg-emerald-50 border-emerald-200"
-    if (profitability >= 50) return "bg-emerald-50/50 border-emerald-200/50"
-    if (profitability >= 30) return "bg-amber-50 border-amber-200"
-    if (profitability >= 10) return "bg-orange-50 border-orange-200"
-    return "bg-red-50 border-red-200"
-  }
-
-  const availabilityColor = (value: number) => {
-    if (value >= 70) return "text-emerald-600"
-    if (value >= 50) return "text-emerald-500"
-    if (value >= 30) return "text-amber-500"
-    if (value >= 10) return "text-orange-500"
-    return "text-red-500"
-  }
-
   // Calculate project resources (same logic as Status Board > Projects)
   const projectResources = useMemo(() => {
     return companyProjects.map((project) => {
@@ -124,6 +100,7 @@ export function CompanyDetailView({
       let totalWorkload = 0
       let peopleCount = 0
       let totalEstimatedCost = 0
+      let totalActualCost = 0
 
       project.workItems?.forEach((workItem) => {
         if (workItem.assigneeId) {
@@ -131,12 +108,13 @@ export function CompanyDetailView({
           const person = storePeople.find((p) => p.id === workItem.assigneeId)
           if (person) {
             roleCounts[person.role] = (roleCounts[person.role] || 0) + 1
-            totalWorkHours += workItem.estimatedWorkHours || 0
+            totalWorkHours += workItem.estimatedHours || 0
             totalWorkload += workItem.workloadPct || 0
             peopleCount++
           }
         }
         totalEstimatedCost += workItem.estimatedCost || 0
+        totalActualCost += workItem.actualCost || 0
       })
 
       const avgWorkload = peopleCount > 0 ? totalWorkload / peopleCount : 0
@@ -145,9 +123,28 @@ export function CompanyDetailView({
         .map(([role, count]) => `${role} ${count}`)
         .join(", ")
 
-      // Calculate profitability: 100 * (1 - (예상 비용 / 전체 계약 금액))
-      const contractAmount = project.amount || 0
-      const profitability = contractAmount > 0 ? 100 * (1 - totalEstimatedCost / contractAmount) : 0
+      // Calculate financial KPIs - Total Contract Price = sum(milestones.amount) of all contracts in this project
+      const projectContracts = contracts.filter((c) => project.contractIds.includes(c.id))
+      const totalContractPrice = projectContracts.reduce((sum, contract) => {
+        // Sum all milestone amounts for this contract
+        const contractMilestones = contract.milestones || []
+        const contractAmount = contractMilestones.reduce((milestoneSum, milestone) => milestoneSum + milestone.amount, 0)
+        return sum + contractAmount
+      }, 0)
+
+      const expectedProfitability = totalContractPrice > 0 ? 1 - (totalEstimatedCost / totalContractPrice) : 0
+      const realProfitability = totalContractPrice > 0 ? 1 - (totalActualCost / totalContractPrice) : 0
+
+      // Calculate profitability: 100 * (1 - (예상 비용 / 전체 계약 금액)) - backward compatibility
+      const profitability = totalContractPrice > 0 ? 100 * (1 - totalEstimatedCost / totalContractPrice) : 0
+
+      console.log(`[CompanyDetailView] Project ${project.id} financial data:`, {
+        totalContractPrice,
+        totalEstimatedCost,
+        totalActualCost,
+        expectedProfitability: (expectedProfitability * 100).toFixed(2) + '%',
+        realProfitability: (realProfitability * 100).toFixed(2) + '%'
+      })
 
       return {
         project,
@@ -157,9 +154,12 @@ export function CompanyDetailView({
         avgWorkload,
         peopleCount,
         profitability,
+        totalContractPrice,
+        expectedProfitability,
+        realProfitability,
       }
     })
-  }, [companyProjects, storePeople])
+  }, [companyProjects, storePeople, contracts])
 
   const applyUpdatedCompany = useCallback((next?: Company | void) => {
     if (!next) return
@@ -691,82 +691,27 @@ export function CompanyDetailView({
               </div>
             ) : (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {projectResources.map(({ project, assignedPeople, roleDistribution, totalWorkHours, avgWorkload, peopleCount, profitability }) => {
+                {projectResources.map(({ project, assignedPeople, roleDistribution, totalWorkHours, avgWorkload, peopleCount, profitability, totalContractPrice, expectedProfitability, realProfitability }) => {
                   const salesOwner = storePeople.find((p) => p.id === project.salesOwnerId)
                   const pmOwner = project.pmOwnerId ? storePeople.find((p) => p.id === project.pmOwnerId) : null
 
                   return (
-                    <Card key={project.id} className={`p-4 border-2 ${getProfitabilityBgColor(profitability)}`}>
-              <div className="space-y-3">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <div className="font-semibold text-base">{project.name}</div>
-                            {project.companyId && (
-                              <div className="text-sm text-muted-foreground">Company ID: {project.companyId}</div>
-                            )}
-                            <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                              {salesOwner && (
-                                <div>
-                                  <span className="font-medium">Sales: </span>
-                                  <span>{salesOwner.name}</span>
-                                </div>
-                              )}
-                              {pmOwner && (
-                                <div>
-                                  <span className="font-medium">PM: </span>
-                                  <span>{pmOwner.name}</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          <Badge variant={project.status === "진행" ? "default" : "outline"}>{project.status}</Badge>
-                        </div>
-                        <div className="space-y-2 text-sm">
-                          <div className={`p-2 rounded-md border ${getProfitabilityBgColor(profitability)}`}>
-                      <div className="flex items-center justify-between">
-                              <span className="text-muted-foreground">Expected Profitability: </span>
-                              <span className={getProfitabilityColor(profitability)}>
-                                {profitability.toFixed(1)}%
-                              </span>
-                            </div>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Assigned: </span>
-                            <span className="font-semibold">{peopleCount} people</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Roles: </span>
-                            <span>{roleDistribution || "None"}</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Work Hours: </span>
-                            <span>{totalWorkHours.toFixed(1)}h</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Avg Workload: </span>
-                            <span className={availabilityColor(100 - avgWorkload)}>{avgWorkload.toFixed(1)}%</span>
-                          </div>
-                        </div>
-                        {assignedPeople.length > 0 && (
-                          <div className="flex items-center gap-2 pt-2 border-t">
-                            <div className="flex -space-x-2">
-                              {assignedPeople.slice(0, 5).map((person) => (
-                                <div
-                                  key={person.id}
-                                  className="w-8 h-8 rounded-full bg-primary/10 border-2 border-background flex items-center justify-center text-xs font-semibold"
-                                  title={person.name}
-                                >
-                                  {person.name.charAt(0)}
-                                </div>
-                              ))}
-                            </div>
-                            {assignedPeople.length > 5 && (
-                              <span className="text-xs text-muted-foreground">+{assignedPeople.length - 5}</span>
-                            )}
-                      </div>
-                        )}
-                      </div>
-                    </Card>
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      assignedPeople={assignedPeople}
+                      roleDistribution={roleDistribution}
+                      totalWorkHours={totalWorkHours}
+                      avgWorkload={avgWorkload}
+                      peopleCount={peopleCount}
+                      profitability={profitability}
+                      salesOwner={salesOwner}
+                      pmOwner={pmOwner}
+                      showCompanyId={true}
+                      totalContractPrice={totalContractPrice}
+                      expectedProfitability={expectedProfitability}
+                      realProfitability={realProfitability}
+                    />
                   )
                 })}
               </div>

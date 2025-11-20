@@ -5,7 +5,7 @@ import { useSettings } from "@/lib/hooks/api/use-settings"
 import { ResourceAllocationView } from "@/components/projects/resource-allocation-view"
 
 export default function DashboardPage() {
-  const { projects, people, timeEntries } = useStore()
+  const { projects, people, timeEntries, contracts } = useStore()
   const { settings, updateSettings } = useSettings()
 
   return (
@@ -20,6 +20,7 @@ export default function DashboardPage() {
             people={people}
             timeEntries={timeEntries}
             settings={settings}
+            contracts={contracts}
             onSaveFilters={async (prefs) => {
               await updateSettings({ resourceFilters: prefs })
             }}

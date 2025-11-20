@@ -7,7 +7,7 @@ import { contractUpdateSchema } from "@/lib/validators/contract"
 
 function mapContractRow(row: any) {
   const project = row.projects ?? null
-  const projectName = project?.project_name ?? project?.name ?? ""
+  const projectName = project?.name ?? "" // projects table only has 'name' column
   return {
     id: row.id,
     projectId: row.project_id ?? "",
@@ -81,7 +81,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { data, error } = await service
       .from("contracts")
       .select(
-        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, project_name, name, pm_owner_id, company_id)",
+        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, name, pm_owner_id, company_id)",
       )
       .eq("id", id)
       .single()
@@ -241,7 +241,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const { data: updatedContract, error: fetchError } = await service
       .from("contracts")
       .select(
-        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, project_name, name, pm_owner_id, company_id)",
+        "*, milestones(*), projects:projects!contracts_project_id_fkey(id, name, pm_owner_id, company_id)",
       )
       .eq("id", id)
       .single()

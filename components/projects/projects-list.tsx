@@ -9,7 +9,7 @@ import { useMemo } from "react"
 
 interface ProjectsListProps {
   projects: Project[]
-  contracts: Array<{ id: string; projectName: string; companyId: string }>
+  contracts: Array<{ id: string; projectName: string; companyId: string; amount: number }>
   companies: Array<{ id: string; name: string }>
   people: Array<{ id: string; name: string; role: string }>
   onRowClick: (project: Project) => void
@@ -45,11 +45,13 @@ export function ProjectsList({ projects, contracts, companies, people, onRowClic
   const projectsWithProfitability = useMemo(() => {
     return projects.map((project) => {
       const totalEstimatedCost = (project.workItems || []).reduce((sum, wi) => sum + (wi.estimatedCost || 0), 0)
-      const contractAmount = project.amount || 0
-      const profitability = contractAmount > 0 ? 100 * (1 - totalEstimatedCost / contractAmount) : 0
+      // Sum up amounts from all contracts associated with this project
+      const projectContracts = contracts.filter((c) => project.contractIds.includes(c.id))
+      const totalContractAmount = projectContracts.reduce((sum, contract) => sum + (contract.amount || 0), 0)
+      const profitability = totalContractAmount > 0 ? 100 * (1 - totalEstimatedCost / totalContractAmount) : 0
       return { project, profitability }
     })
-  }, [projects])
+  }, [projects, contracts])
 
   return (
     <div className="rounded-lg border border-border bg-card">
@@ -74,11 +76,10 @@ export function ProjectsList({ projects, contracts, companies, people, onRowClic
             </TableRow>
           ) : (
             projectsWithProfitability.map(({ project, profitability }) => {
-              const contract = contracts.find((c) => project.contractIds.includes(c.id)) // Changed: contractIds is now an array
-              const company = companies.find((c) => c.id === contract?.companyId)
-              const pmWorkItems = project.workItems.filter((w) => w.role === "PM")
-              const pmIds = [...new Set(pmWorkItems.map((w) => w.assigneeId))]
-              const pms = pmIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean)
+              // Use project.companyId directly (already set from primary contract)
+              const company = companies.find((c) => c.id === project.companyId)
+              // Use project.pmOwnerId directly instead of filtering workItems
+              const pm = project.pmOwnerId ? people.find((p) => p.id === project.pmOwnerId) : null
 
               return (
                 <TableRow
@@ -121,7 +122,7 @@ export function ProjectsList({ projects, contracts, companies, people, onRowClic
                     className="cursor-pointer"
                     onClick={() => onRowClick(project)}
                   >
-                    {pms.length > 0 ? pms.join(", ") : "-"}
+                    {pm?.name || "-"}
                   </TableCell>
                   {(onEdit || onDelete) && (
                     <TableCell className="text-right">

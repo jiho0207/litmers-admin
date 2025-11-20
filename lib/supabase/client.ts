@@ -28,22 +28,50 @@ function createClient() {
 
 export function getBrowserSupabaseClient() {
   if (!globalThis.__supabaseBrowserClient) {
-    globalThis.__supabaseBrowserClient = createClient()
+    console.log("🔍 [getBrowserSupabaseClient] Creating new Supabase client...")
+    try {
+      validateRequiredSupabaseEnv()
+      globalThis.__supabaseBrowserClient = createClient()
+      console.log("✅ [getBrowserSupabaseClient] Supabase client created successfully")
+    } catch (error) {
+      console.error("❌ [getBrowserSupabaseClient] Failed to create client:", error)
+      throw error
+    }
+  } else {
+    console.log("🔍 [getBrowserSupabaseClient] Using existing Supabase client")
   }
 
   return globalThis.__supabaseBrowserClient
 }
 
 export async function getBrowserSession() {
+  console.log("🔍 [getBrowserSession] Checking browser session...")
   const client = getBrowserSupabaseClient()
   const {
     data: { session },
     error,
   } = await client.auth.getSession()
 
+  console.log("🔍 [getBrowserSession] Session check result:", {
+    hasSession: !!session,
+    userId: session?.user?.id || null,
+    userEmail: session?.user?.email || null,
+    expiresAt: session?.expires_at || null,
+    error: error ? {
+      message: error.message,
+      status: error.status,
+    } : null,
+  })
+
   if (error) {
-    console.error("Failed to fetch Supabase session on client:", error)
+    console.error("❌ [getBrowserSession] Failed to fetch Supabase session on client:", error)
     return null
+  }
+
+  if (!session) {
+    console.warn("⚠️ [getBrowserSession] No active session found")
+  } else {
+    console.log("✅ [getBrowserSession] Active session found")
   }
 
   return session

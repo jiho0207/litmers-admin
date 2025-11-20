@@ -116,8 +116,10 @@ export function ProjectFormDialog({
 
   const handleSubmit: React.FormEventHandler<HTMLFormElement> = async (event) => {
     event.preventDefault()
+    console.log("📌 handleSubmit called with values:", values)
 
     if (!values.projectName.trim() || !values.companyId) {
+      console.log("📌 Validation failed - missing required fields")
       toast({
         title: "입력값을 확인해주세요",
         description: "프로젝트명과 회사를 모두 선택해야 합니다.",
@@ -126,18 +128,44 @@ export function ProjectFormDialog({
       return
     }
 
+    const payload = {
+      projectName: values.projectName.trim(),
+      companyId: values.companyId,
+      pmOwnerId: values.pmOwnerId || undefined,
+      notes: values.notes?.trim() || undefined,
+    }
+    console.log("📌 Project payload:", payload)
+
     try {
-      await onSubmit({
-        projectName: values.projectName.trim(),
-        companyId: values.companyId,
-        pmOwnerId: values.pmOwnerId || undefined,
-        notes: values.notes?.trim() || undefined,
-      })
+      console.log("📌 Calling onSubmit...")
+      await onSubmit(payload)
+      console.log("📌 onSubmit completed successfully")
       setValues(EMPTY_FORM)
+      onOpenChange(false) // Close dialog only on success
+      toast({
+        title: "프로젝트 생성 완료",
+        description: "프로젝트가 성공적으로 생성되었습니다.",
+      })
     } catch (error) {
+      console.log("📌 onSubmit failed:", error)
+
+      let errorMessage = "프로젝트 저장 중 오류가 발생했습니다."
+      if (error instanceof Error) {
+        // Check for common error patterns and provide user-friendly messages
+        if (error.message.includes("네트워크")) {
+          errorMessage = "네트워크 연결을 확인해주세요."
+        } else if (error.message.includes("권한") || error.message.includes("permission")) {
+          errorMessage = "프로젝트 생성 권한이 없습니다."
+        } else if (error.message.includes("validation") || error.message.includes("입력값")) {
+          errorMessage = "입력값을 다시 확인해주세요."
+        } else {
+          errorMessage = error.message
+        }
+      }
+
       toast({
         title: "저장 실패",
-        description: error instanceof Error ? error.message : "프로젝트 저장 중 오류가 발생했습니다.",
+        description: errorMessage,
         variant: "destructive",
       })
     }
