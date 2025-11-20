@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react"
 import { useStore } from "@/lib/hooks/use-store"
 import { useSettings } from "@/lib/hooks/api/use-settings"
+import { useCreateProject } from "@/lib/hooks/api/use-projects"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -12,19 +13,21 @@ import { formatDate } from "@/lib/utils/format"
 import { ExtraWorkDialog } from "@/components/personal-work/extra-work-dialog"
 import { TimelineCalendar } from "@/components/personal-work/timeline-calendar"
 import { TimeEntryDialog } from "@/components/personal-work/time-entry-dialog"
-import { BulkTimeEntryDialog } from "@/components/personal-work/bulk-time-entry-dialog"
 import type { TimeEntry, WorkItem, Project } from "@/lib/types"
+import { calculateExpectedHours as calcExpectedHours } from "@/lib/time-entry/workdays"
+import { getTotalAssignedHours } from "@/lib/time-entry/calculations"
 
 export default function PersonalWorkPage() {
   const { projects, people, store } = useStore()
   const { settings: remoteSettings } = useSettings()
+  const createProject = useCreateProject()
   const settings =
     remoteSettings ?? {
       projectTypes: [],
       devModes: [],
       tags: [],
       workHoursPerDay: 8,
-      workDaysThisMonth: [],
+      workDaysByMonth: {},
     }
   const [selectedDate, setSelectedDate] = useState(new Date())
   const [selectedPersonId, setSelectedPersonId] = useState<string>("person-1")
@@ -34,9 +37,7 @@ export default function PersonalWorkPage() {
   const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([])
   const [timeEntriesLoading, setTimeEntriesLoading] = useState(false)
   const [timeEntryDialogOpen, setTimeEntryDialogOpen] = useState(false)
-  const [bulkDialogOpen, setBulkDialogOpen] = useState(false)
   const [activeWorkItem, setActiveWorkItem] = useState<(WorkItem & { project: Project }) | null>(null)
-  const [bulkWorkItem, setBulkWorkItem] = useState<(WorkItem & { project: Project }) | null>(null)
   const [workItemAggregates, setWorkItemAggregates] = useState<Record<string, number>>({})
 
   const formatDateShort = (date: Date): string => {
@@ -46,8 +47,24 @@ export default function PersonalWorkPage() {
     return `${year}.${month}.${day}`
   }
 
-  const calculateExpectedHours = (workItem: WorkItem) => {
-    return (settings.workHoursPerDay * workItem.workloadPct) / 100
+  // Format date as YYYY-MM-DD for database use
+  const selectedDateStr = useMemo(() => {
+    const year = selectedDate.getFullYear()
+    const month = String(selectedDate.getMonth() + 1).padStart(2, "0")
+    const day = String(selectedDate.getDate()).padStart(2, "0")
+    return `${year}-${month}-${day}`
+  }, [selectedDate])
+
+  const calculateExpectedHours = (workItem: WorkItem, date?: string) => {
+    const targetDate = date || selectedDateStr
+    const totalAssignedHours = getTotalAssignedHours(workItem, settings)
+    return calcExpectedHours(
+      targetDate,
+      totalAssignedHours,
+      workItem.start,
+      workItem.end,
+      settings,
+    )
   }
 
   const getActualHours = (workItem: WorkItem, dateStr: string): number => {
@@ -108,7 +125,6 @@ export default function PersonalWorkPage() {
   }, [refreshAggregates])
 
   const workItemsForDate = useMemo(() => {
-    const dateStr = formatDate(selectedDate).split(" ")[0]
     return myWorkItems.filter((wi) => {
       const start = new Date(wi.start)
       const end = new Date(wi.end)
@@ -118,17 +134,47 @@ export default function PersonalWorkPage() {
   }, [myWorkItems, selectedDate])
 
   const extraWorkForDate = useMemo(() => {
-    const dateStr = formatDate(selectedDate).split(" ")[0]
-    return timeEntries.filter((e) => e.assigneeId === selectedPersonId && e.date === dateStr && e.status === "EXTRA")
-  }, [timeEntries, selectedPersonId, selectedDate])
-
-  const selectedDateStr = useMemo(() => formatDate(selectedDate).split(" ")[0], [selectedDate])
+    return timeEntries.filter((e) => e.assigneeId === selectedPersonId && e.date === selectedDateStr && e.status === "EXTRA")
+  }, [timeEntries, selectedPersonId, selectedDateStr])
 
   const refreshDailyEntries = useCallback(async () => {
     if (!store) return
     setTimeEntriesLoading(true)
     try {
       const entries = await store.getTimeEntriesForDate(selectedPersonId, selectedDateStr)
+      
+      // If selected date is in the past and entry is not modified, update expected_hours to actual_hours
+      const today = new Date().toISOString().split("T")[0]
+      if (selectedDateStr < today) {
+        for (const entry of entries) {
+          // Check if entry is not modified (actual_hours equals expected_hours or isModified is false)
+          const isNotModified = 
+            !entry.isModified || 
+            Math.abs(entry.actualHours - (entry.expectedHours ?? 0)) < 0.01
+          
+          if (isNotModified && entry.actualHours > 0) {
+            // Update expected_hours to actual_hours in database
+            try {
+              const response = await fetch(`/api/time-entries/${entry.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  expectedHours: entry.actualHours,
+                }),
+              })
+              if (response.ok) {
+                // Refresh entries after update
+                const updatedEntries = await store.getTimeEntriesForDate(selectedPersonId, selectedDateStr)
+                setTimeEntries(updatedEntries)
+                return
+              }
+            } catch (error) {
+              console.error("Failed to update expected_hours:", error)
+            }
+          }
+        }
+      }
+      
       setTimeEntries(entries)
     } finally {
       setTimeEntriesLoading(false)
@@ -140,8 +186,13 @@ export default function PersonalWorkPage() {
   }, [refreshDailyEntries])
 
   const totalExpected = useMemo(() => {
-    return workItemsForDate.reduce((sum, wi) => sum + calculateExpectedHours(wi), 0)
-  }, [workItemsForDate, settings.workHoursPerDay])
+    return workItemsForDate.reduce((sum, wi) => {
+      const entry = timeEntries.find((e) => e.workItemId === wi.id && e.date === selectedDateStr)
+      // Use expected_hours from DB if available, otherwise calculate
+      const expectedHours = entry?.expectedHours ?? calculateExpectedHours(wi)
+      return sum + expectedHours
+    }, 0)
+  }, [workItemsForDate, timeEntries, selectedDateStr, settings.workHoursPerDay])
 
   const totalActual = useMemo(() => {
     return (
@@ -207,63 +258,126 @@ export default function PersonalWorkPage() {
     [store, timeEntries, selectedDateStr, selectedPersonId, settings.workHoursPerDay],
   )
 
-  const saveBulkEntries = useCallback(
-    async (workItem: WorkItem & { project: Project }, entries: Array<{ date: string; hours: number }>) => {
-      if (!store) return
-      const existingEntries = await store.getTimeEntriesForWorkItem(workItem.id)
-      const entryMap = new Map(existingEntries.map((entry) => [entry.date, entry]))
-      const expectedHours = calculateExpectedHours(workItem)
-      for (const entry of entries) {
-        const isModified = Math.abs(entry.hours - expectedHours) > 0.01
-        const existing = entryMap.get(entry.date)
-        if (existing) {
-          await store.updateTimeEntry(existing.id, {
-            actualHours: entry.hours,
-            expectedHours,
-            isModified,
-            status: workItem.status,
-          })
-        } else {
-          await store.addTimeEntry({
-            id: crypto.randomUUID(),
-            workItemId: workItem.id,
-            projectId: workItem.project.id,
-            assigneeId: selectedPersonId,
-            date: entry.date,
-            expectedHours,
-            actualHours: entry.hours,
-            isModified,
-            status: workItem.status,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          })
-        }
+
+  // Find or create "litmers project"
+  const getOrCreateLitmersProject = useCallback(async (): Promise<string> => {
+    // First, try to find existing "litmers project"
+    let litmersProject = projects.find((p) => p.name === "litmers project")
+    
+    if (!litmersProject) {
+      // Create "litmers project" if it doesn't exist
+      const newProject: Project = {
+        id: crypto.randomUUID(),
+        name: "litmers project",
+        status: "진행",
+        contractIds: [],
+        workItems: [],
+        milestones: [],
+        salesOwnerId: "", // Required field
+        companyId: "", // Required field
+        contractType: "턴키", // Required field
+        projectTypes: [], // Required field
+        devModes: [], // Required field
+        amount: 0, // Required field
+        createdAt: new Date(),
+        updatedAt: new Date(),
       }
-    },
-    [store, selectedPersonId, settings.workHoursPerDay],
-  )
+      litmersProject = await createProject.mutateAsync(newProject)
+    }
+    
+    return litmersProject.id
+  }, [projects, createProject])
 
   const handleAddExtraWork = useCallback(
     async (projectId: string, description: string, actualHours: number) => {
       if (!store) return
-      const entry: TimeEntry = {
-        id: crypto.randomUUID(),
-        projectId,
-        assigneeId: selectedPersonId,
-        date: selectedDateStr,
-        expectedHours: 0,
-        actualHours,
-        isModified: true,
-        notes: description,
-        status: "EXTRA",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+      
+      try {
+        // Get or create "litmers project"
+        const litmersProjectId = await getOrCreateLitmersProject()
+        
+        // Create work item in "litmers project"
+        const workItemDate = new Date(selectedDateStr)
+        const workItemResponse = await fetch("/api/work-items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            projectId: litmersProjectId,
+            assigneeId: selectedPersonId,
+            role: "Dev", // Default role for extra work
+            title: description,
+            memo: description,
+            start: selectedDateStr,
+            end: selectedDateStr, // Same day
+            workloadPct: 100,
+            status: "진행중",
+            estimatedWorkHours: actualHours, // Set estimated hours to actual hours
+          }),
+        })
+        
+        if (!workItemResponse.ok) {
+          throw new Error("Failed to create work item")
+        }
+        
+        const workItem = await workItemResponse.json()
+        
+        // Update the time entry's actual_hours for the selected date
+        // The work item creation automatically creates time entries via autoCreateTimeEntries
+        // We need to update the actual_hours for the selected date
+        // Wait a bit for time entries to be created
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        
+        const timeEntriesResponse = await fetch(`/api/time-entries?work_item_id=${workItem.id}`)
+        if (timeEntriesResponse.ok) {
+          const timeEntriesData = await timeEntriesResponse.json()
+          const timeEntry = timeEntriesData.find((e: TimeEntry) => e.date === selectedDateStr)
+          
+          if (timeEntry) {
+            await fetch(`/api/time-entries/${timeEntry.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                actualHours: actualHours,
+              }),
+            })
+          }
+        }
+        
+        // Refresh data
+        await refreshDailyEntries()
+        await refreshAggregates()
+        
+        // Refresh projects to get the new work item
+        // The store will automatically refresh when projects are updated via React Query
+      } catch (error) {
+        console.error("Failed to add extra work:", error)
+        // Fallback to old behavior if work item creation fails
+        // Still use litmers project for consistency
+        try {
+          const litmersProjectId = await getOrCreateLitmersProject()
+          const entry: TimeEntry = {
+            id: crypto.randomUUID(),
+            projectId: litmersProjectId,
+            assigneeId: selectedPersonId,
+            date: selectedDateStr,
+            expectedHours: 0,
+            actualHours,
+            isModified: true,
+            notes: description,
+            status: "EXTRA",
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }
+          await store.addTimeEntry(entry)
+          await refreshDailyEntries()
+          await refreshAggregates()
+        } catch (fallbackError) {
+          console.error("Failed to add extra work (fallback):", fallbackError)
+          throw fallbackError
+        }
       }
-      await store.addTimeEntry(entry)
-      await refreshDailyEntries()
-      await refreshAggregates()
     },
-    [store, selectedPersonId, selectedDateStr, refreshDailyEntries, refreshAggregates],
+    [store, selectedPersonId, selectedDateStr, refreshDailyEntries, refreshAggregates, getOrCreateLitmersProject],
   )
 
   const handleCompleteTask = useCallback(
@@ -285,10 +399,6 @@ export default function PersonalWorkPage() {
     setTimeEntryDialogOpen(true)
   }
 
-  const openBulkEntryDialog = (workItem: WorkItem & { project: Project }) => {
-    setBulkWorkItem(workItem)
-    setBulkDialogOpen(true)
-  }
 
   const handleSingleEntrySave = async (hours: number, notes?: string) => {
     if (!activeWorkItem) return
@@ -299,14 +409,6 @@ export default function PersonalWorkPage() {
     setActiveWorkItem(null)
   }
 
-  const handleBulkEntrySave = async (entries: Array<{ date: string; hours: number }>) => {
-    if (!bulkWorkItem) return
-    await saveBulkEntries(bulkWorkItem, entries)
-    await refreshDailyEntries()
-    await refreshAggregates()
-    setBulkDialogOpen(false)
-    setBulkWorkItem(null)
-  }
 
 
   const groupedWorkItems = useMemo(() => {
@@ -398,9 +500,6 @@ export default function PersonalWorkPage() {
                           <div className="flex items-center justify-center gap-2">
                             <Button variant="ghost" size="sm" onClick={() => openTimeEntryDialog(wi)} className="h-8 w-8 p-0">
                               <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => openBulkEntryDialog(wi)} className="h-8 w-8 p-0">
-                              <Plus className="h-4 w-4" />
                             </Button>
                           </div>
                         </td>
@@ -495,7 +594,10 @@ export default function PersonalWorkPage() {
                     const actualCumulativeHours = workItemAggregates[wi.id] ?? 0
 
                     const actualPct = Math.min((actualCumulativeHours / totalAllowedHours) * 100, 100)
-                    const expectedPct = Math.min((expectedCumulativeHours / totalAllowedHours) * 100, 100)
+                    // Calculate expected position as (estimated duration) / (Assigned time)
+                    const expectedPct = totalAllowedHours > 0 
+                      ? Math.min((expectedCumulativeHours / totalAllowedHours) * 100, 100)
+                      : 0
                     const isOverExpected = actualCumulativeHours > expectedCumulativeHours
 
                     const taskStatus = getTaskStatus(wi)
@@ -509,9 +611,17 @@ export default function PersonalWorkPage() {
                     return (
                       <div key={wi.id} className="bg-muted/30 rounded-lg p-6 space-y-4">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <h4 className="text-lg font-semibold">{wi.title}</h4>
-                            <Badge className={`${statusColors[taskStatus]} text-white`}>{taskStatus}</Badge>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <h4 className="text-lg font-semibold">{wi.title}</h4>
+                              <Badge className={`${statusColors[taskStatus]} text-white`}>{taskStatus}</Badge>
+                            </div>
+                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                              <span>
+                                {formatDate(new Date(wi.start))} ~ {formatDate(new Date(wi.end))}
+                              </span>
+                              <span className="font-medium">Workload: {wi.workloadPct}%</span>
+                            </div>
                           </div>
                           <div className="flex items-center gap-2">
                             {wi.status === "완료됨" ? (
@@ -538,9 +648,14 @@ export default function PersonalWorkPage() {
                         <div className="space-y-3">
                           <div className="relative pt-10">
                             {/* Expected label and arrow above the bar */}
+                            {/* Positioned at (estimated duration) / (Assigned time) on the progress bar */}
                             <div
                               className="absolute -top-2 flex flex-col items-center transition-all duration-300"
-                              style={{ left: `${expectedPct}%`, transform: "translateX(-50%)" }}
+                              style={{ 
+                                left: `${expectedPct}%`, 
+                                transform: "translateX(-50%)",
+                                top: "-8px" // Keep y position fixed
+                              }}
                             >
                               <span className="text-sm font-medium mb-1">Expected</span>
                               <svg width="16" height="8" viewBox="0 0 16 8" className="text-gray-600">
@@ -616,20 +731,8 @@ export default function PersonalWorkPage() {
               (entry) => entry.workItemId === activeWorkItem.id && entry.date === selectedDateStr,
             )?.notes
           }
-          onSave={handleSingleEntrySave}
-        />
-      )}
-      {bulkWorkItem && (
-        <BulkTimeEntryDialog
-          open={bulkDialogOpen}
-          onOpenChange={(open) => {
-            setBulkDialogOpen(open)
-            if (!open) setBulkWorkItem(null)
-          }}
-          workItem={bulkWorkItem}
-          initialDate={selectedDateStr}
           settings={settings}
-          onSubmit={handleBulkEntrySave}
+          onSave={handleSingleEntrySave}
         />
       )}
     </div>

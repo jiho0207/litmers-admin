@@ -362,16 +362,19 @@ const options: swaggerJsdoc.Options = {
               maximum: 24,
               description: "Daily work hours",
             },
-            workDaysThisMonth: {
+            workDaysByMonth: {
+              type: "object",
+              additionalProperties: {
               type: "array",
               items: {
                 type: "string",
                 format: "date",
               },
-              description: "Array of work days in YYYY-MM-DD format",
             },
+              description: "Monthly work days: {\"YYYY-MM\": [\"YYYY-MM-DD\", ...]}",
           },
-          required: ["projectTypes", "devModes", "tags", "workHoursPerDay", "workDaysThisMonth"],
+          },
+          required: ["projectTypes", "devModes", "tags", "workHoursPerDay", "workDaysByMonth"],
         },
         SettingsUpdatePayload: {
           type: "object",
@@ -403,13 +406,16 @@ const options: swaggerJsdoc.Options = {
               maximum: 24,
               description: "Daily work hours",
             },
-            workDaysThisMonth: {
+            workDaysByMonth: {
+              type: "object",
+              additionalProperties: {
               type: "array",
               items: {
                 type: "string",
                 format: "date",
               },
-              description: "Array of work days in YYYY-MM-DD format",
+              },
+              description: "Monthly work days: {\"YYYY-MM\": [\"YYYY-MM-DD\", ...]}",
             },
           },
         },

@@ -59,9 +59,29 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireProjectManagementAccess()
-    
+    // Allow users to create work items for themselves (for Extra Work)
+    // Check if user is creating work item for themselves
     const body = await request.json()
+    const { requireAuth } = await import("@/lib/auth/permissions")
+    const { session } = await requireAuth()
+    
+    // Get person ID from email
+    const { getServerSupabaseClient } = await import("@/lib/supabase/server")
+    const supabase = await getServerSupabaseClient()
+    const { data: personData } = await supabase
+      .from("people")
+      .select("id")
+      .eq("email", session.user.email)
+      .maybeSingle()
+    
+    const personId = personData?.id
+    
+    // If user is creating work item for themselves, allow it
+    // Otherwise, require project management access
+    if (body.assigneeId && personId && body.assigneeId !== personId) {
+      await requireProjectManagementAccess()
+    }
+    
     console.log("[work-items POST] Request body:", JSON.stringify(body, null, 2))
     
     const validated = createWorkItemSchema.parse(body)
@@ -83,6 +103,29 @@ export async function POST(request: NextRequest) {
       estimatedWorkHours: validated.estimatedWorkHours,
       estimatedCost: validated.estimatedCost,
     })
+
+    // Auto-create time entries for the work item
+    try {
+      const { autoCreateTimeEntries } = await import("@/lib/time-entry/auto-create")
+      const { getServiceSupabaseClient } = await import("@/lib/supabase/server")
+      const service = await getServiceSupabaseClient()
+      const { data: settingsData } = await service.from("settings").select("*").limit(1).maybeSingle()
+      
+      if (settingsData) {
+        const settings = {
+          projectTypes: settingsData.project_types ?? [],
+          devModes: settingsData.dev_modes ?? [],
+          tags: settingsData.tags ?? [],
+          workHoursPerDay: settingsData.work_hours_per_day ?? 8,
+          workDaysByMonth: (settingsData.work_days_by_month as Record<string, string[]>) ?? {},
+          resourceFilters: undefined,
+        }
+        await autoCreateTimeEntries(created, settings)
+      }
+    } catch (timeEntryError) {
+      console.error("[work-items POST] Error creating time entries:", timeEntryError)
+      // Don't fail the work item creation if time entry creation fails
+    }
 
     // Map to API response format
     const response = {

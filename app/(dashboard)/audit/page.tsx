@@ -118,8 +118,8 @@ export default function AuditPage() {
             </CardContent>
           </Card>
         ) : (
-          filteredLogs.map((log) => (
-            <Card key={log.id}>
+          filteredLogs.map((log, index) => (
+            <Card key={`${log.id}-${index}`}>
               <CardContent className="pt-6">
                 <div className="flex items-start gap-3">
                   <div className="flex gap-2">

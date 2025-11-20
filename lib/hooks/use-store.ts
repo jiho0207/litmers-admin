@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { getSupabaseStore } from "../store/supabase-store"
+import { DEFAULT_RESOURCE_FILTERS } from "@/lib/types"
 
 export function useStore() {
   const [, setTick] = useState(0)
@@ -27,7 +28,8 @@ export function useStore() {
         devModes: [],
         tags: [],
         workHoursPerDay: 8,
-        workDaysThisMonth: [],
+        workDaysByMonth: {},
+        resourceFilters: { ...DEFAULT_RESOURCE_FILTERS },
       },
       timeEntries: [],
       store: null,

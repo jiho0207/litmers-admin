@@ -1,13 +1,20 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Card } from "@/components/ui/card"
-import { Plus, Pencil, Trash2, ArrowLeft } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Plus, Pencil, Trash2, ArrowLeft, Edit2, Save, X, CalendarIcon, CheckCircle, AlertTriangle } from "lucide-react"
+import { format } from "date-fns"
+import { ko } from "date-fns/locale"
+import { isBefore } from "date-fns"
 import type { Project, WorkItem, Contract, Milestone, Settings } from "@/lib/types"
 import { formatDate, formatDateTime, formatCurrency } from "@/lib/utils/format"
 import { useToast } from "@/hooks/use-toast"
@@ -15,8 +22,10 @@ import { WorkItemDialog } from "./work-item-dialog"
 import { PaymentDrawer } from "@/components/dashboard/payment-drawer"
 import { ProjectCostVisualization } from "./project-cost-visualization"
 import { MilestoneDialog } from "@/components/projects/milestone-dialog"
+import { ContractFormDialog } from "@/components/contracts/contract-form-dialog"
 import { useMilestonesQuery, useCreateMilestone, useUpdateMilestone, useDeleteMilestone } from "@/lib/hooks/api/use-milestones"
 import { useCreateWorkItem, useDeleteWorkItem, useUpdateWorkItem } from "@/lib/hooks/api/use-work-items"
+import { useCreateContract, useUpdateContract, useDeleteContract } from "@/lib/hooks/api/use-contracts"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,6 +51,7 @@ interface ProjectDetailViewProps {
   }>
   onUpdate: (projectId: string, updates: Partial<Project>) => void
   onUpdateContract: (contractId: string, updates: Partial<Contract>) => void
+  onViewContract?: (contract: Contract) => void // New: navigate to contract detail
   onBack: () => void
 }
 
@@ -54,6 +64,7 @@ export function ProjectDetailView({
   auditLogs,
   onUpdate,
   onUpdateContract,
+  onViewContract,
   onBack,
 }: ProjectDetailViewProps) {
   const { toast } = useToast()
@@ -79,15 +90,26 @@ export function ProjectDetailView({
     [allProjects],
   )
 
-  const contract = contracts.find((c) => project.contractIds.includes(c.id)) // Changed: contractIds is now an array
+  // Get all contracts for this project
+  const projectContracts = contracts.filter((c) => project.contractIds.includes(c.id))
+  const primaryContract = projectContracts[0] // For backward compatibility
 
-  // Fetch milestones using the new hook
-  const { data: milestones = [], isLoading: milestonesLoading } = useMilestonesQuery(contract?.id ?? "", {
-    enabled: !!contract?.id,
+  // Fetch milestones using the new hook (from primary contract for backward compatibility)
+  const { data: milestones = [], isLoading: milestonesLoading } = useMilestonesQuery(primaryContract?.id ?? "", {
+    enabled: !!primaryContract?.id,
   })
   const createMilestone = useCreateMilestone()
   const updateMilestone = useUpdateMilestone()
   const deleteMilestone = useDeleteMilestone()
+  const updateContract = useUpdateContract()
+  const createContract = useCreateContract()
+  const deleteContract = useDeleteContract()
+  
+  // Contract creation/editing dialog state
+  const [contractDialogOpen, setContractDialogOpen] = useState(false)
+  const [editingContract, setEditingContract] = useState<Contract | undefined>()
+  const [deleteContractDialogOpen, setDeleteContractDialogOpen] = useState(false)
+  const [contractToDelete, setContractToDelete] = useState<Contract | undefined>()
 
   const milestoneSummary = useMemo(() => {
     if (!milestones?.length) {
@@ -199,9 +221,9 @@ export function ProjectDetailView({
   }
 
   const handleAddMilestone = async (milestoneData: Omit<Milestone, "id">) => {
-    if (!contract) return
+    if (!primaryContract) return
     try {
-      await createMilestone.mutateAsync({ ...milestoneData, contractId: contract.id })
+      await createMilestone.mutateAsync({ ...milestoneData, contractId: primaryContract.id })
       toast({
         title: "추가 완료",
         description: "마일스톤이 추가되었습니다.",
@@ -275,6 +297,91 @@ export function ProjectDetailView({
     }
   }
 
+  const handleCreateContract = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
+    try {
+      // Ensure projectId is set to current project
+      const payload = {
+        ...contractData,
+        projectId: project.id,
+        projectName: project.name,
+      }
+      await createContract.mutateAsync(payload)
+
+      toast({
+        title: "추가 완료",
+        description: "계약이 추가되었습니다.",
+      })
+      setContractDialogOpen(false)
+      setEditingContract(undefined)
+    } catch (error) {
+      toast({
+        title: "추가 실패",
+        description: error instanceof Error ? error.message : "계약 추가에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleUpdateContract = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
+    if (!editingContract) return
+
+    try {
+      await updateContract.mutateAsync({
+        id: editingContract.id,
+        updates: contractData,
+      })
+
+      toast({
+        title: "수정 완료",
+        description: "계약이 수정되었습니다.",
+      })
+      setContractDialogOpen(false)
+      setEditingContract(undefined)
+    } catch (error) {
+      toast({
+        title: "수정 실패",
+        description: error instanceof Error ? error.message : "계약 수정에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleDeleteContractClick = (contract: Contract) => {
+    setContractToDelete(contract)
+    setDeleteContractDialogOpen(true)
+  }
+
+  const handleConfirmDeleteContract = async () => {
+    if (!contractToDelete) return
+    
+    try {
+      await deleteContract.mutateAsync(contractToDelete.id)
+      
+      toast({
+        title: "삭제 완료",
+        description: "계약이 삭제되었습니다.",
+      })
+      setDeleteContractDialogOpen(false)
+      setContractToDelete(undefined)
+    } catch (error) {
+      toast({
+        title: "삭제 실패",
+        description: error instanceof Error ? error.message : "계약 삭제에 실패했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const openCreateContractDialog = () => {
+    setEditingContract(undefined)
+    setContractDialogOpen(true)
+  }
+
+  const openEditContractDialog = (contract: Contract) => {
+    setEditingContract(contract)
+    setContractDialogOpen(true)
+  }
+
   const handleMarkMilestonePaid = (milestone: Milestone) => {
     // "입금처리" 버튼 클릭 시 PaymentDrawer 열기
     setEditingPayment({
@@ -330,6 +437,79 @@ export function ProjectDetailView({
     return actualHours * hourlyRate
   }
 
+  // Format date in local timezone to avoid timezone offset issues
+  const formatLocalDate = (dateString: string): Date | undefined => {
+    if (!dateString) return undefined
+    const [year, month, day] = dateString.split("-").map(Number)
+    return new Date(year, month - 1, day)
+  }
+
+  const handleSaveContract = async () => {
+    if (!primaryContract) return
+
+    try {
+      const updates: Partial<Contract> = {
+        devModes: editedContract.devModes,
+        projectTypes: editedContract.projectTypes,
+        startDate: editedContract.startDate ? formatLocalDate(editedContract.startDate) : undefined,
+        expectedEndDate: editedContract.expectedEndDate ? formatLocalDate(editedContract.expectedEndDate) : undefined,
+      }
+
+      await updateContract.mutateAsync({ id: primaryContract.id, updates })
+      
+      // Also update project if needed
+      const projectUpdates: Partial<Project> = {
+        devModes: editedContract.devModes,
+        projectTypes: editedContract.projectTypes,
+        startDate: editedContract.startDate ? formatLocalDate(editedContract.startDate) : undefined,
+        expectedEndDate: editedContract.expectedEndDate ? formatLocalDate(editedContract.expectedEndDate) : undefined,
+      }
+      onUpdate(project.id, projectUpdates)
+
+      toast({
+        title: "저장 완료",
+        description: "계약 정보가 업데이트되었습니다.",
+      })
+      setIsEditingContract(false)
+    } catch (error) {
+      toast({
+        title: "저장 실패",
+        description: error instanceof Error ? error.message : "계약 정보를 업데이트하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleCancelEditContract = () => {
+    if (primaryContract) {
+      setEditedContract({
+        devModes: primaryContract.devModes || [],
+        projectTypes: primaryContract.projectTypes || [],
+        startDate: primaryContract.startDate ? format(new Date(primaryContract.startDate), "yyyy-MM-dd", { locale: ko }) : "",
+        expectedEndDate: primaryContract.expectedEndDate ? format(new Date(primaryContract.expectedEndDate), "yyyy-MM-dd", { locale: ko }) : "",
+      })
+    }
+    setIsEditingContract(false)
+  }
+
+  const toggleProjectType = (type: string) => {
+    setEditedContract({
+      ...editedContract,
+      projectTypes: editedContract.projectTypes.includes(type)
+        ? editedContract.projectTypes.filter((t) => t !== type)
+        : [...editedContract.projectTypes, type],
+    })
+  }
+
+  const toggleDevMode = (mode: string) => {
+    setEditedContract({
+      ...editedContract,
+      devModes: editedContract.devModes.includes(mode)
+        ? editedContract.devModes.filter((m) => m !== mode)
+        : [...editedContract.devModes, mode],
+    })
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -342,54 +522,184 @@ export function ProjectDetailView({
         </div>
       </div>
 
-      {contract && (
-        <ProjectCostVisualization project={project} contract={contract} settings={settings} people={people} />
+      {primaryContract && (
+        <ProjectCostVisualization project={project} contract={primaryContract} settings={settings} people={people} />
       )}
 
+      {/* Project Information (TO-BE: lightweight fields only) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>프로젝트 정보</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>프로젝트명</Label>
+              <div className="text-sm font-medium">{project.name}</div>
+            </div>
+            <div className="space-y-2">
+              <Label>회사</Label>
+              <div className="text-sm">
+                {(() => {
+                  const companyId = primaryContract?.companyId || project.companyId
+                  // Company name will be passed from parent or fetched separately
+                  return "-"
+                })()}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>세일즈 담당</Label>
+              <div className="text-sm">{people.find((p) => p.id === project.salesOwnerId)?.name || "-"}</div>
+            </div>
+            <div className="space-y-2">
+              <Label>PM 담당</Label>
+              <div className="text-sm">{project.pmOwnerId ? people.find((p) => p.id === project.pmOwnerId)?.name || "-" : "-"}</div>
+            </div>
+            <div className="space-y-2">
+              <Label>프로젝트 유형</Label>
+              <div className="flex flex-wrap gap-2">
+                {project.projectTypes && project.projectTypes.length > 0 ? (
+                  project.projectTypes.map((type) => (
+                    <Badge key={type} variant="secondary">
+                      {type}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-sm text-muted-foreground">-</span>
+                )}
+              </div>
+            </div>
+            {project.notes && (
+              <div className="space-y-2">
+                <Label>특이사항</Label>
+                <div className="text-sm text-muted-foreground whitespace-pre-wrap">{project.notes}</div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Contracts List */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>계약 목록</CardTitle>
+            <Button size="sm" onClick={openCreateContractDialog} className="gap-2">
+              <Plus className="h-4 w-4" />
+              계약 추가
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {projectContracts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">등록된 계약이 없습니다.</p>
+          ) : (
+            <div className="space-y-4">
+              {projectContracts.map((contract) => {
+                const milestoneList = contract.milestones || []
+                return (
+                  <Card key={contract.id} className="border border-border bg-card">
+                    <CardContent className="space-y-4">
+                      <div className="space-y-1">
+                        <p className="text-lg font-semibold text-foreground">{contract.projectName}</p>
+                        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                          <span>[{contract.contractType}]</span>
+                          <span>{formatCurrency(contract.contractAmount ?? contract.amount)}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4 border-t border-border/70 pt-4">
+                        {milestoneList.length === 0 ? (
+                          <p className="text-sm text-muted-foreground">등록된 마일스톤이 없습니다.</p>
+                        ) : (
+                          <div className="space-y-3">
+                            {milestoneList.map((milestone) => {
+                              const dueDate = milestone.dueDate ? new Date(milestone.dueDate) : undefined
+                              const isDelayed =
+                                !milestone.paid && dueDate ? isBefore(dueDate, new Date()) : false
+                              const statusLabel = milestone.paid
+                                ? "입금완료"
+                                : isDelayed
+                                ? "지연됨"
+                                : "미지급"
+                              const statusIcon = milestone.paid ? (
+                                <CheckCircle className="h-3.5 w-3.5 text-success" />
+                              ) : isDelayed ? (
+                                <AlertTriangle className="h-3.5 w-3.5 text-destructive" />
+                              ) : null
+                              const statusColor = milestone.paid
+                                ? "text-success"
+                                : isDelayed
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                              const dueLabel = dueDate
+                                ? format(dueDate, "yyyy-MM-dd", { locale: ko })
+                                : "미정"
+
+                              return (
+                                <div key={milestone.id ?? `${milestone.kind}-${dueLabel}`} className="space-y-1">
+                                  <div className="flex items-center justify-between text-sm font-medium">
+                                    <span>{milestone.kind}</span>
+                                    <span className="text-muted-foreground">
+                                      {formatCurrency(milestone.amount)}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                    <span>{dueLabel} 예정</span>
+                                    <span className={`flex items-center gap-1 font-medium ${statusColor}`}>
+                                      {statusIcon}
+                                      {statusLabel}
+                                    </span>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openEditContractDialog(contract)
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleDeleteContractClick(contract)
+                          }}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => onViewContract?.(contract)}>
+                          상세보기
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <Tabs defaultValue="work" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="work">작업 항목</TabsTrigger>
-          <TabsTrigger value="contract">계약 정보</TabsTrigger>
           <TabsTrigger value="logs">로그</TabsTrigger>
         </TabsList>
 
         <TabsContent value="work" className="space-y-4 mt-6">
-          {contract && (
-            <div className="rounded-lg border border-border p-4 bg-muted/50">
-              <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">총 계약금액</Label>
-                  <div className="text-sm font-semibold">{formatCurrency(totalContractAmount)}</div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">계약 유형</Label>
-                  <div className="text-sm">{contract.contractType}</div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">개발 방식</Label>
-                  <div className="text-sm">{contract.devModes?.join(", ") || "-"}</div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">프로젝트 유형</Label>
-                  <div className="text-sm">{contract.projectTypes?.join(", ") || "-"}</div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">시작일</Label>
-                  <div className="text-sm">{contract.startDate ? formatDate(contract.startDate) : "-"}</div>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">종료예정일</Label>
-                  <div className="text-sm">{contract.expectedEndDate ? formatDate(contract.expectedEndDate) : "-"}</div>
-                </div>
-              </div>
-              {contract.notes && (
-                <div className="mt-3 pt-3 border-t border-border">
-                  <Label className="text-xs text-muted-foreground">특이사항</Label>
-                  <div className="text-sm mt-1">{contract.notes}</div>
-                </div>
-              )}
-            </div>
-          )}
 
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">작업 항목 관리</h3>
@@ -462,181 +772,7 @@ export function ProjectDetailView({
           )}
         </TabsContent>
 
-        <TabsContent value="contract" className="space-y-4 mt-6">
-          {contract ? (
-            <div className="space-y-6">
-              <div className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">{contract.contractType}</Badge>
-                  <Badge variant="outline">{project.status}</Badge>
-                </div>
-
-                <div className="grid gap-6 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>프로젝트명</Label>
-                    <div className="text-sm font-medium">{contract.projectName}</div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>총 계약금액</Label>
-                    <div className="text-lg font-semibold">{formatCurrency(totalContractAmount)}</div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>시작일</Label>
-                    <div className="text-sm">{contract.startDate ? formatDate(contract.startDate) : "-"}</div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>종료예정일</Label>
-                    <div className="text-sm">
-                      {contract.expectedEndDate ? formatDate(contract.expectedEndDate) : "-"}
-                    </div>
-                  </div>
-                </div>
-
-                {contract.projectTypes && contract.projectTypes.length > 0 && (
-                  <div className="space-y-2">
-                    <Label>프로젝트 유형</Label>
-                    <div className="flex flex-wrap gap-2">
-                      {contract.projectTypes.map((type) => (
-                        <Badge key={type} variant="secondary">
-                          {type}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {contract.devModes && contract.devModes.length > 0 && (
-                  <div className="space-y-2">
-                    <Label>개발 방식</Label>
-                    <div className="flex flex-wrap gap-2">
-                      {contract.devModes.map((mode) => (
-                        <Badge key={mode} variant="secondary">
-                          {mode}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {contract.notes && (
-                  <div className="space-y-2">
-                    <Label>특이사항</Label>
-                    <div className="text-sm text-muted-foreground whitespace-pre-wrap">{contract.notes}</div>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <Label>마일스톤</Label>
-                  <Button size="sm" onClick={openCreateMilestoneDialog} className="gap-2">
-                    <Plus className="h-4 w-4" />
-                    마일스톤 추가
-                  </Button>
-                </div>
-                {milestonesLoading ? (
-                  <p className="text-sm text-muted-foreground">로딩 중...</p>
-                ) : !milestones || milestones.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">마일스톤이 없습니다.</p>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
-                      <Card className="p-3">
-                        <p className="text-xs text-muted-foreground">총 금액</p>
-                        <p className="text-base font-semibold">{formatCurrency(milestoneSummary.total)}</p>
-                      </Card>
-                      <Card className="p-3">
-                        <p className="text-xs text-muted-foreground">입금 완료</p>
-                        <p className="text-base font-semibold text-emerald-600">{formatCurrency(milestoneSummary.paid)}</p>
-                      </Card>
-                      <Card className="p-3">
-                        <p className="text-xs text-muted-foreground">미수금</p>
-                        <p className="text-base font-semibold text-amber-600">{formatCurrency(milestoneSummary.outstanding)}</p>
-                      </Card>
-                      <Card className="p-3">
-                        <p className="text-xs text-muted-foreground">지연 마일스톤</p>
-                        <p className="text-base font-semibold text-destructive">{milestoneSummary.overdue}건</p>
-                      </Card>
-                    </div>
-                    <div className="rounded-lg border border-border">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>구분</TableHead>
-                            <TableHead>금액</TableHead>
-                            <TableHead>입금 상태</TableHead>
-                            <TableHead>입금 예정일</TableHead>
-                            <TableHead>입금 완료일</TableHead>
-                            <TableHead className="w-[160px]">작업</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {milestones.map((milestone) => (
-                            <TableRow key={milestone.id}>
-                              <TableCell>{milestone.kind}</TableCell>
-                              <TableCell>{formatCurrency(milestone.amount)}</TableCell>
-                              <TableCell>
-                                <Badge variant={milestone.paid ? "default" : "secondary"}>
-                                  {milestone.paid ? "입금완료" : "미입금"}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col">
-                                  <span>{formatDate(milestone.dueDate)}</span>
-                                  {!milestone.paid && milestone.dueDate && new Date(milestone.dueDate) < new Date() && (
-                                    <span className="text-xs text-destructive">지연</span>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                {milestone.paid && milestone.paidDate ? formatDate(milestone.paidDate) : "-"}
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-wrap gap-1">
-                                  {!milestone.paid && (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-8"
-                                      onClick={() => handleMarkMilestonePaid(milestone)}
-                                    >
-                                      입금처리
-                                    </Button>
-                                  )}
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => openEditMilestoneDialog(milestone)}
-                                    className="h-8 w-8"
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => handleDeleteMilestoneClick(milestone)}
-                                    className="h-8 w-8 text-destructive hover:text-destructive"
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  </>
-                )}
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">연결된 계약 정보가 없습니다.</p>
-          )}
-        </TabsContent>
+        {/* Contract tab removed - contract information moved to Contract Detail page */}
 
         <TabsContent value="logs" className="space-y-4 mt-6">
           <h3 className="text-sm font-medium">변경 이력</h3>
@@ -671,6 +807,7 @@ export function ProjectDetailView({
         open={milestoneDialogOpen}
         onOpenChange={setMilestoneDialogOpen}
         milestone={editingMilestone}
+        contractId={primaryContract?.id ?? ""}
         onSubmit={handleMilestoneDialogSubmit}
       />
 
@@ -680,7 +817,7 @@ export function ProjectDetailView({
         payment={editingPayment}
         projects={[project]}
         mode={paymentMode}
-        contractId={contract?.id}
+        contractId={primaryContract?.id}
       />
 
       <AlertDialog open={deleteMilestoneDialogOpen} onOpenChange={setDeleteMilestoneDialogOpen}>
@@ -730,6 +867,48 @@ export function ProjectDetailView({
             <AlertDialogCancel>취소</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDeleteWorkItem}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <ContractFormDialog
+        open={contractDialogOpen}
+        onOpenChange={(open) => {
+          setContractDialogOpen(open)
+          if (!open) {
+            setEditingContract(undefined)
+          }
+        }}
+        contract={editingContract}
+        preselectedCompanyId={project.companyId}
+        preselectedProjectId={project.id} // Pre-fill project ID when creating new contract
+        people={people.map((person) => ({ id: person.id, name: person.name, role: person.role }))}
+        onSubmit={editingContract ? handleUpdateContract : handleCreateContract}
+      />
+
+      <AlertDialog open={deleteContractDialogOpen} onOpenChange={setDeleteContractDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>계약을 삭제하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 작업은 되돌릴 수 없습니다. 계약 정보와 관련된 마일스톤이 영구적으로 삭제됩니다.
+              {contractToDelete && (
+                <>
+                  <br />
+                  <br />
+                  <strong>{contractToDelete.projectName}</strong> 계약을 정말 삭제하시겠습니까?
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteContract}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               삭제

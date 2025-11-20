@@ -5,32 +5,30 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ProjectCombobox } from "@/components/ui/project-combobox"
 import { Textarea } from "@/components/ui/textarea"
-import type { Project } from "@/lib/types"
 
 interface ExtraWorkDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  projects: Project[]
+  projects: unknown[] // Not used anymore, but kept for backward compatibility
   selectedDate: string
   onAdd: (projectId: string, description: string, actualHours: number) => void
 }
 
-export function ExtraWorkDialog({ open, onOpenChange, projects, selectedDate, onAdd }: ExtraWorkDialogProps) {
-  const [projectId, setProjectId] = useState("")
+export function ExtraWorkDialog({ open, onOpenChange, selectedDate, onAdd }: ExtraWorkDialogProps) {
   const [description, setDescription] = useState("")
   const [actualHours, setActualHours] = useState("")
 
   const handleSubmit = () => {
-    if (!projectId || !description || !actualHours) {
+    if (!description || !actualHours) {
       return
     }
 
-    onAdd(projectId, description, Number.parseFloat(actualHours))
+    // projectId is not needed anymore - will use "litmers project" automatically
+    // Pass empty string as projectId, handleAddExtraWork will ignore it
+    onAdd("", description, Number.parseFloat(actualHours))
 
     // Reset form
-    setProjectId("")
     setDescription("")
     setActualHours("")
     onOpenChange(false)
@@ -43,15 +41,8 @@ export function ExtraWorkDialog({ open, onOpenChange, projects, selectedDate, on
           <DialogTitle>추가 작업 등록</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="project">프로젝트 *</Label>
-            <ProjectCombobox
-              projects={projects.map((p) => ({ id: p.id, name: p.name }))}
-              value={projectId}
-              onValueChange={setProjectId}
-              placeholder="프로젝트 선택"
-              className="w-full"
-            />
+          <div className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
+            추가 작업은 "litmers project"에 자동으로 등록됩니다.
           </div>
 
           <div className="space-y-2">
@@ -84,7 +75,7 @@ export function ExtraWorkDialog({ open, onOpenChange, projects, selectedDate, on
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             취소
           </Button>
-          <Button onClick={handleSubmit} disabled={!projectId || !description || !actualHours}>
+          <Button onClick={handleSubmit} disabled={!description || !actualHours}>
             등록
           </Button>
         </DialogFooter>

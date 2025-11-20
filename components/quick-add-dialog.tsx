@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button"
 import { Building2, FolderPlus, ListTodo, DollarSign } from "lucide-react"
 import { CompanyFormDialog, type CompanyFormValues } from "@/components/companies/company-form-dialog"
-import { ProjectFormDialog } from "@/components/projects/project-form-dialog"
+import { ProjectFormDialog, type ProjectFormValues } from "@/components/projects/project-form-dialog"
 import { WorkItemDialog } from "@/components/projects/work-item-dialog"
 import { PaymentDrawer } from "@/components/dashboard/payment-drawer"
 import { ProjectCombobox } from "@/components/ui/project-combobox"
@@ -73,12 +73,35 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
     return newCompany
   }
 
-  const handleAddProject = (projectData: any) => {
-    // ProjectFormDialog handles the submission internally
+  const handleAddProject = async (projectData: ProjectFormValues) => {
+    try {
+      const newProject: Project = {
+        id: crypto.randomUUID(),
+        name: projectData.projectName,
+        contractIds: [],
+        status: "계획",
+        salesOwnerId: "",
+        pmOwnerId: projectData.pmOwnerId,
+        companyId: projectData.companyId,
+        projectTypes: [],
+        notes: projectData.notes,
+        workItems: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+
+      await dataStore.addProject(newProject)
     toast({
       title: "Project Added",
       description: "New project has been added successfully.",
     })
+    } catch (error) {
+      toast({
+        title: "Project Add Failed",
+        description: error instanceof Error ? error.message : "Failed to add project.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleAddWorkItem = (workItem: any) => {
@@ -232,17 +255,8 @@ export function QuickAddDialog({ open, onOpenChange }: QuickAddDialogProps) {
       <ProjectFormDialog
         open={projectDialogOpen}
         onOpenChange={setProjectDialogOpen}
-        companies={companies}
-        people={people}
-        settings={
-          settings || {
-            projectTypes: [],
-            devModes: [],
-            tags: [],
-            workHoursPerDay: 8,
-            workDaysThisMonth: [],
-          }
-        }
+        companies={companies.map((company) => ({ id: company.id, name: company.name }))}
+        people={people.map((person) => ({ id: person.id, name: person.name, role: person.role }))}
         onSubmit={handleAddProject}
         onAddCompany={handleAddCompany}
       />

@@ -664,8 +664,8 @@ export function PersonDetailView({
             {personLogs.length === 0 ? (
               <p className="text-sm text-muted-foreground">변경 이력이 없습니다.</p>
             ) : (
-              personLogs.map((log) => (
-                <div key={log.id} className="border-b border-border pb-3 last:border-0">
+              personLogs.map((log, index) => (
+                <div key={`${log.id}-${index}`} className="border-b border-border pb-3 last:border-0">
                   <p className="text-sm text-foreground">{log.message}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     {log.actor} · {formatDateTime(log.at)}

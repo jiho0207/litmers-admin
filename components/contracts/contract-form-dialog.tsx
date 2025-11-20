@@ -1,8 +1,7 @@
 "use client"
 
 import type React from "react"
-
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -21,52 +20,50 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Plus, Trash2 } from "lucide-react"
 import { format } from "date-fns"
 import { ko } from "date-fns/locale"
-import { dataStore } from "@/lib/store"
+
 import { useToast } from "@/hooks/use-toast"
 import type { Contract, Milestone } from "@/lib/types"
+import { ProjectCombobox } from "@/components/ui/project-combobox"
+import { CompanyCombobox } from "@/components/ui/company-combobox"
+import { PersonCombobox, type PersonOption } from "@/components/ui/person-combobox"
 
 interface ContractFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   contract?: Contract
   preselectedCompanyId?: string
+  preselectedProjectId?: string // Pre-fill project ID when creating from project detail view
+  people?: PersonOption[]
+  onSubmit?: (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => void
 }
 
-export function ContractFormDialog({ open, onOpenChange, contract, preselectedCompanyId }: ContractFormDialogProps) {
+export function ContractFormDialog({ open, onOpenChange, contract, preselectedCompanyId, preselectedProjectId, people = [], onSubmit }: ContractFormDialogProps) {
   const { toast } = useToast()
-  const [companies, setCompanies] = useState(dataStore.companies)
-  const [people, setPeople] = useState(dataStore.people)
-
-  useEffect(() => {
-    // Subscribe to store changes
-    const unsubscribe = dataStore.subscribe(() => {
-      setCompanies(dataStore.companies)
-      setPeople(dataStore.people)
-    })
-    return unsubscribe
-  }, [])
-
-  const salesPeople = people.filter((p) => p.role === "Sales")
-  const pmPeople = people.filter((p) => p.role === "PM")
-
   const [formData, setFormData] = useState({
-    companyId: preselectedCompanyId || contract?.companyId || "",
+    projectId: contract?.projectId || preselectedProjectId || "",
     projectName: contract?.projectName || "",
+    companyId: preselectedCompanyId || contract?.companyId || "",
     category: contract?.category || "",
     contractType: contract?.contractType || ("구독제" as "구독제" | "턴키" | "유지보수" | "POC"),
     amount: contract?.amount || "",
     depositDate: contract?.depositDate ? format(new Date(contract.depositDate), "yyyy-MM-dd", { locale: ko }) : "",
-    startDate: contract ? format(new Date(contract.startDate), "yyyy-MM-dd", { locale: ko }) : "",
-    expectedEndDate: contract ? format(new Date(contract.expectedEndDate), "yyyy-MM-dd", { locale: ko }) : "",
+    startDate: contract?.startDate ? format(new Date(contract.startDate), "yyyy-MM-dd", { locale: ko }) : "",
+    expectedEndDate: contract?.expectedEndDate ? format(new Date(contract.expectedEndDate), "yyyy-MM-dd", { locale: ko }) : "",
     salesOwnerId: contract?.salesOwnerId || "",
-    pmOwnerId: contract?.pmOwnerId || "",
     projectTypes: contract?.projectTypes || ([] as string[]),
     devModes: contract?.devModes || ([] as string[]),
     notes: contract?.notes || "",
   })
 
-  const [milestones, setMilestones] = useState<Omit<Milestone, "id">[]>(
-    contract?.milestones || [{ kind: "선금", amount: 0, dueDate: new Date(), paid: false }],
+  const [milestones, setMilestones] = useState<Omit<Milestone, "id" | "contractId">[]>(
+    contract?.milestones?.map((m) => ({
+      kind: m.kind,
+      dueDate: m.dueDate,
+      amount: m.amount,
+      paid: m.paid,
+      paidDate: m.paidDate,
+      memo: m.memo,
+    })) || [{ kind: "선금", amount: 0, dueDate: new Date(), paid: false }],
   )
 
   useEffect(() => {
@@ -75,87 +72,150 @@ export function ContractFormDialog({ open, onOpenChange, contract, preselectedCo
     }
   }, [preselectedCompanyId])
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    if (preselectedProjectId && !contract) {
+      setFormData((prev) => ({ ...prev, projectId: preselectedProjectId }))
+    }
+  }, [preselectedProjectId, contract])
 
-    if (!formData.projectName || !formData.companyId || !formData.salesOwnerId || !formData.amount) {
+  useEffect(() => {
+    if (contract && open) {
+      setFormData({
+        projectId: contract.projectId,
+        projectName: contract.projectName,
+        companyId: contract.companyId,
+        contractName: contract.contractName || "",
+        contractType: contract.contractType,
+        amount: contract.amount.toString(),
+        depositDate: contract.depositDate ? format(new Date(contract.depositDate), "yyyy-MM-dd", { locale: ko }) : "",
+        startDate: contract.startDate ? format(new Date(contract.startDate), "yyyy-MM-dd", { locale: ko }) : "",
+        expectedEndDate: contract.expectedEndDate ? format(new Date(contract.expectedEndDate), "yyyy-MM-dd", { locale: ko }) : "",
+        salesOwnerId: contract.salesOwnerId,
+        projectTypes: contract.projectTypes,
+        devModes: contract.devModes,
+        notes: contract.notes ?? "",
+      })
+      setMilestones(
+        contract.milestones?.map((m) => ({
+          kind: m.kind,
+          dueDate: m.dueDate,
+          amount: m.amount,
+          paid: m.paid,
+          paidDate: m.paidDate,
+          memo: m.memo,
+        })) || [{ kind: "선금", amount: 0, dueDate: new Date(), paid: false }],
+      )
+    }
+  }, [contract, open])
+
+  const handleMilestoneChange = (index: number, field: keyof Milestone, value: Milestone[typeof field]) => {
+    setMilestones((prev) => {
+      const updated = [...prev]
+      updated[index] = { ...updated[index], [field]: value }
+      return updated
+    })
+  }
+
+  const handleAddMilestone = () => {
+    setMilestones((prev) => [...prev, { kind: "중도금", amount: 0, dueDate: new Date(), paid: false }])
+  }
+
+  const handleRemoveMilestone = (index: number) => {
+    setMilestones((prev) => prev.filter((_, idx) => idx !== index))
+  }
+
+  const handleSubmit = () => {
+    // Validate required fields: projectId, companyId, salesOwnerId
+    if (!formData.projectId || !formData.companyId || !formData.salesOwnerId) {
       toast({
-        title: "입력 오류",
-        description: "필수 항목을 모두 입력해주세요.",
+        title: "필수 항목을 입력해주세요",
+        description: "프로젝트, 회사, Sales 담당자는 필수입니다.",
         variant: "destructive",
       })
       return
     }
 
-    const milestonesWithIds: Milestone[] = milestones.map((m, i) => ({
-      ...m,
-      id: `milestone-${Date.now()}-${i}`,
-    }))
+    // Validate contract amount
+    const contractAmount = Number(formData.amount) || 0
+    if (contractAmount <= 0) {
+      toast({
+        title: "입력값을 확인해주세요",
+        description: "계약 금액은 0보다 커야 합니다.",
+        variant: "destructive",
+      })
+      return
+    }
 
+    // Map form data to API payload format
+    // Note: API expects endDate (not expectedEndDate), contractAmount (not amount)
+    const payload: Omit<Contract, "id" | "createdAt" | "updatedAt"> = {
+      projectId: formData.projectId,
+      projectName: formData.projectName || "", // For display purposes
+      companyId: formData.companyId,
+      companyName: "", // Will be populated by API
+      contractAmount: contractAmount, // Use contractAmount for API
+      amount: contractAmount, // Keep for backward compatibility
+      startDate: formData.startDate ? new Date(formData.startDate) : undefined,
+      endDate: formData.expectedEndDate ? new Date(formData.expectedEndDate) : undefined, // Map expectedEndDate to endDate
+      salesOwnerId: formData.salesOwnerId,
+      contractType: formData.contractType,
+      developmentType: formData.devModes?.[0] || undefined, // Map first devMode to developmentType
+      milestones: milestones.map((milestone) => ({
+        ...milestone,
+        dueDate: milestone.dueDate ? new Date(milestone.dueDate) : new Date(),
+      })),
+      category: formData.category || formData.contractType, // Use contractType as category fallback
+      projectTypes: formData.projectTypes || [],
+      devModes: formData.devModes || [],
+      notes: formData.notes || undefined,
+    }
+
+      // 🔍 **Add this**
+    console.log("📌 Contract payload to API:", payload)
+    console.log("📌 Milestones payload:", payload.milestones)
+
+
+    onSubmit?.(payload)
     onOpenChange(false)
-  }
-
-  const addMilestone = () => {
-    setMilestones([...milestones, { kind: "중도금", amount: 0, dueDate: new Date(), paid: false }])
-  }
-
-  const removeMilestone = (index: number) => {
-    setMilestones(milestones.filter((_, i) => i !== index))
-  }
-
-  const updateMilestone = (index: number, field: keyof Omit<Milestone, "id">, value: any) => {
-    const updated = [...milestones]
-    updated[index] = { ...updated[index], [field]: value }
-    setMilestones(updated)
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>신규 계약 등록</DialogTitle>
-          <DialogDescription>새로운 계약 정보를 입력하세요.</DialogDescription>
+          <DialogTitle>{contract ? "계약 수정" : "신규 계약"}</DialogTitle>
+          <DialogDescription>계약 정보를 입력하고 마일스톤을 설정하세요.</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor="projectName">프로젝트명 *</Label>
-              <Input
-                id="projectName"
-                value={formData.projectName}
-                onChange={(e) => setFormData({ ...formData, projectName: e.target.value })}
-                placeholder="프로젝트명 입력"
+        <div className="space-y-4 overflow-y-auto flex-1 pr-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label>프로젝트</Label>
+              <ProjectCombobox
+                value={formData.projectId}
+                onValueChange={(value) => {
+                  // Handle both formats: { id, name } object or string id
+                  if (typeof value === "string") {
+                    setFormData((prev) => ({ ...prev, projectId: value }))
+                  } else {
+                    setFormData((prev) => ({ ...prev, projectId: value.id, projectName: value.name }))
+                  }
+                }}
               />
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="companyId">회사 *</Label>
-              <Select
-                value={formData.companyId}
-                onValueChange={(value) => setFormData({ ...formData, companyId: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="회사 선택" />
-                </SelectTrigger>
-                <SelectContent>
-                  {companies.map((company) => (
-                    <SelectItem key={company.id} value={company.id}>
-                      {company.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>회사 *</Label>
+              <CompanyCombobox value={formData.companyId} onValueChange={(companyId) => setFormData((prev) => ({ ...prev, companyId }))} />
             </div>
-
+            <div className="w-full">
+              <Label>계약명 *</Label>
+              <Textarea value={formData.contractName} onChange={(event) => setFormData((prev) => ({ ...prev, contractName: event.target.value }))} />
+            </div>
             <div className="space-y-2">
-              <Label htmlFor="contractType">계약 종류</Label>
-              <Select
-                value={formData.contractType}
-                onValueChange={(value: any) => setFormData({ ...formData, contractType: value })}
-              >
+              <Label>계약 유형</Label>
+              <Select value={formData.contractType} onValueChange={(value) => setFormData((prev) => ({ ...prev, contractType: value as Contract["contractType"] }))}>
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue placeholder="계약 유형 선택" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="구독제">구독제</SelectItem>
@@ -165,209 +225,155 @@ export function ContractFormDialog({ open, onOpenChange, contract, preselectedCo
                 </SelectContent>
               </Select>
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="amount">계약금액 *</Label>
+              <Label>금액 (₩)</Label>
               <Input
-                id="amount"
                 type="number"
                 value={formData.amount}
-                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                placeholder="0"
+                onChange={(event) => setFormData((prev) => ({ ...prev, amount: event.target.value }))}
+                placeholder="계약 금액"
               />
             </div>
+            <DateField label="계약 시작" value={formData.startDate} onChange={(startDate) => setFormData((prev) => ({ ...prev, startDate }))} />
+            <DateField label="계약 종료" value={formData.expectedEndDate} onChange={(expectedEndDate) => setFormData((prev) => ({ ...prev, expectedEndDate }))} />
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="salesOwnerId">세일즈 *</Label>
-              <Select
-                value={formData.salesOwnerId}
-                onValueChange={(value) => setFormData({ ...formData, salesOwnerId: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="세일즈 선택" />
-                </SelectTrigger>
-                <SelectContent>
-                  {salesPeople.map((person) => (
-                    <SelectItem key={person.id} value={person.id}>
-                      {person.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="space-y-2">
+            <Label>Sales 담당자 *</Label>
+            <PersonCombobox
+              value={formData.salesOwnerId}
+              people={people}
+              onValueChange={(salesOwnerId) => setFormData((prev) => ({ ...prev, salesOwnerId }))}
+              placeholder="세일즈 담당자 선택"
+              filterRoles={["Sales"]}
+              emptyText="등록된 세일즈 담당자가 없습니다."
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-medium text-foreground">마일스톤</h4>
+                <p className="text-xs text-muted-foreground">지급 일정과 금액을 정의하세요.</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" className="gap-1" onClick={handleAddMilestone}>
+                <Plus className="h-4 w-4" /> 추가
+              </Button>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="startDate">시작일</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Input
-                    id="startDate"
-                    type="text"
-                    value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    readOnly
-                    placeholder="Select date"
-                  />
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={formData.startDate ? new Date(formData.startDate) : undefined}
-                    onSelect={(date) =>
-                      setFormData({ ...formData, startDate: date ? format(date, "yyyy-MM-dd", { locale: ko }) : "" })
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="expectedEndDate">종료예정일</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Input
-                    id="expectedEndDate"
-                    type="text"
-                    value={formData.expectedEndDate}
-                    onChange={(e) => setFormData({ ...formData, expectedEndDate: e.target.value })}
-                    readOnly
-                    placeholder="Select date"
-                  />
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={formData.expectedEndDate ? new Date(formData.expectedEndDate) : undefined}
-                    onSelect={(date) =>
-                      setFormData({
-                        ...formData,
-                        expectedEndDate: date ? format(date, "yyyy-MM-dd", { locale: ko }) : "",
-                      })
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="pmOwnerId">PM</Label>
-              <Select
-                value={formData.pmOwnerId}
-                onValueChange={(value) => setFormData({ ...formData, pmOwnerId: value })}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="PM 선택 (선택사항)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {pmPeople.map((person) => (
-                    <SelectItem key={person.id} value={person.id}>
-                      {person.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="col-span-2 space-y-2">
-              <Label>마일스톤</Label>
-              <div className="space-y-2">
-                {milestones.map((milestone, index) => (
-                  <div key={index} className="flex gap-2 items-end">
-                    <div className="flex-1 grid grid-cols-4 gap-2">
-                      <Select
-                        value={milestone.kind}
-                        onValueChange={(value: any) => updateMilestone(index, "kind", value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="선금">선금</SelectItem>
-                          <SelectItem value="중도금">중도금</SelectItem>
-                          <SelectItem value="잔금">잔금</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        type="number"
-                        placeholder="금액"
-                        value={milestone.amount}
-                        onChange={(e) => updateMilestone(index, "amount", Number.parseFloat(e.target.value) || 0)}
-                      />
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Input
-                            type="text"
-                            value={
-                              milestone.dueDate instanceof Date
-                                ? format(milestone.dueDate, "yyyy-MM-dd", { locale: ko })
-                                : ""
-                            }
-                            onChange={(e) => updateMilestone(index, "dueDate", new Date(e.target.value))}
-                            readOnly
-                            placeholder="Select date"
-                          />
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <Calendar
-                            mode="single"
-                            selected={milestone.dueDate}
-                            onSelect={(date) => updateMilestone(index, "dueDate", date)}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <Input
-                        placeholder="메모"
-                        value={milestone.memo || ""}
-                        onChange={(e) => updateMilestone(index, "memo", e.target.value)}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeMilestone(index)}
-                      disabled={milestones.length === 1}
+            <div className="space-y-4">
+              {milestones.map((milestone, index) => (
+                <div key={`${milestone.kind}-${index}`} className="grid gap-3 rounded-md border p-4 md:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-2">
+                    <Label>종류</Label>
+                    <Select
+                      value={milestone.kind}
+                      onValueChange={(kind) => handleMilestoneChange(index, "kind", kind as Milestone["kind"])}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="선금">선금</SelectItem>
+                        <SelectItem value="중도금">중도금</SelectItem>
+                        <SelectItem value="잔금">잔금</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>금액</Label>
+                    <Input
+                      type="number"
+                      value={milestone.amount}
+                      onChange={(event) => handleMilestoneChange(index, "amount", Number(event.target.value))}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>지급 예정일</Label>
+                    <DateField
+                      value={milestone.dueDate ? format(new Date(milestone.dueDate), "yyyy-MM-dd", { locale: ko }) : ""}
+                      onChange={(dueDate) => handleMilestoneChange(index, "dueDate", dueDate ? new Date(dueDate) : new Date())}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>상태</Label>
+                    <Select
+                      value={milestone.paid ? "paid" : "pending"}
+                      onValueChange={(status) => handleMilestoneChange(index, "paid", status === "paid")}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pending">미지급</SelectItem>
+                        <SelectItem value="paid">지급 완료</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <Label>메모</Label>
+                    <Textarea
+                      value={milestone.memo ?? ""}
+                      onChange={(event) => handleMilestoneChange(index, "memo", event.target.value)}
+                      rows={2}
+                    />
+                  </div>
+                  <div className="flex items-center justify-end">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveMilestone(index)} className="text-red-600">
+                      <Trash2 className="mr-1 h-4 w-4" /> 삭제
                     </Button>
                   </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={addMilestone}
-                  className="gap-2 bg-transparent"
-                >
-                  <Plus className="h-4 w-4" />
-                  마일스톤 추가
-                </Button>
-              </div>
-            </div>
-
-            <div className="col-span-2 space-y-2">
-              <Label htmlFor="notes">특이사항</Label>
-              <Textarea
-                id="notes"
-                value={formData.notes}
-                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                placeholder="특이사항 입력"
-                rows={3}
-              />
+                </div>
+              ))}
             </div>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              취소
-            </Button>
-            <Button type="submit">등록</Button>
-          </DialogFooter>
-        </form>
+          <div className="space-y-2">
+            <Label>비고</Label>
+            <Textarea value={formData.notes} onChange={(event) => setFormData((prev) => ({ ...prev, notes: event.target.value }))} rows={3} />
+          </div>
+        </div>
+
+        <DialogFooter className="mt-4 flex-shrink-0">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            취소
+          </Button>
+          <Button type="button" onClick={handleSubmit}>
+            {contract ? "저장" : "생성"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function DateField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const [localValue, setLocalValue] = useState(value)
+
+  useEffect(() => {
+    setLocalValue(value)
+  }, [value])
+
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button variant="outline" className="w-full justify-start text-left font-normal">
+            {localValue ? localValue : "날짜 선택"}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0">
+          <Calendar
+            mode="single"
+            selected={localValue ? new Date(localValue) : undefined}
+            onSelect={(date) => {
+              const formatted = date ? format(date, "yyyy-MM-dd", { locale: ko }) : ""
+              setLocalValue(formatted)
+              onChange(formatted)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }

@@ -8,9 +8,9 @@ const createMilestoneSchema = z.object({
   contractId: z.string().uuid("유효한 계약 ID가 필요합니다."),
   kind: z.enum(["선금", "중도금", "잔금"]),
   amount: z.number().min(0, "금액은 0 이상이어야 합니다."),
-  dueDate: z.string().optional().transform((val) => (val ? new Date(val) : new Date())),
+  dueDate: z.string().optional(), // Already in YYYY-MM-DD format from client
   paid: z.boolean().default(false),
-  paidDate: z.string().optional().transform((val) => (val ? new Date(val) : undefined)),
+  paidDate: z.string().optional(), // Already in YYYY-MM-DD format from client
   memo: z.string().trim().optional(),
 })
 
@@ -54,14 +54,23 @@ export async function POST(request: NextRequest) {
     const service = await getServiceSupabaseClient()
     const now = new Date().toISOString()
     
+    // Get today's date in YYYY-MM-DD format (local timezone)
+    const getTodayLocal = () => {
+      const today = new Date()
+      const year = today.getFullYear()
+      const month = String(today.getMonth() + 1).padStart(2, "0")
+      const day = String(today.getDate()).padStart(2, "0")
+      return `${year}-${month}-${day}`
+    }
+    
     const milestoneData = {
       id: crypto.randomUUID(),
       contract_id: validated.contractId,
       kind: validated.kind as "선금" | "중도금" | "잔금",
-      due_date: validated.dueDate ? validated.dueDate.toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+      due_date: validated.dueDate || getTodayLocal(), // Already in YYYY-MM-DD format
       amount: validated.amount,
       paid: validated.paid ?? false,
-      paid_date: validated.paidDate ? validated.paidDate.toISOString().split("T")[0] : null,
+      paid_date: validated.paidDate || null, // Already in YYYY-MM-DD format
       memo: validated.memo ?? null,
       created_at: now,
       updated_at: now,

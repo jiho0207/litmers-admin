@@ -25,7 +25,7 @@ export function ContactList({ contacts, onAdd, onRemove, onChange }: ContactList
     <div className="space-y-3">
       {contacts.map((contact, index) => (
         <ContactForm
-          key={contact.id ?? index}
+          key={contact.id ? `${contact.id}-${index}` : `contact-${index}`}
           index={index}
           contact={contact}
           onChange={(updated) => {

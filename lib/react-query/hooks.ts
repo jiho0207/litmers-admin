@@ -25,7 +25,11 @@ export const entityKeys = {
     all: ["projects"] as const,
     detail: (id: string) => ["projects", "detail", id] as const,
   },
-} satisfies Record<string, { all: readonly unknown[]; detail: QueryKeyFactory }>
+  dashboard: {
+    all: ["dashboard"] as const,
+    kpis: ["dashboard", "kpis"] as const,
+  },
+} satisfies Record<string, { all: readonly unknown[] } & Partial<{ detail: QueryKeyFactory }>>
 
 export function useEntityQuery<TQueryFnData, TError = Error, TData = TQueryFnData>(
   queryKey: readonly unknown[],
@@ -49,8 +53,9 @@ export function useEntityMutation<TData, TVariables, TError = Error>(
   return useMutation({
     mutationFn,
     onSuccess: async (data, variables, context) => {
+      // Invalidate all specified query keys
       for (const key of invalidateKeys) {
-        await queryClient.invalidateQueries({ queryKey: key })
+        await queryClient.invalidateQueries({ queryKey: key, refetchType: "active" })
       }
       if (options?.onSuccess) {
         await options.onSuccess(data, variables, context)

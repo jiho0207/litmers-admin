@@ -18,8 +18,8 @@ export function useCreateWorkItem(): UseMutationResult<WorkItem, Error, CreateVa
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ projectId, workItem }) => createWorkItem(projectId, workItem),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY })
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY, refetchType: "active" })
     },
   })
 }
@@ -28,8 +28,8 @@ export function useUpdateWorkItem(): UseMutationResult<WorkItem, Error, UpdateVa
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ workItemId, updates }) => updateWorkItem(workItemId, updates),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY })
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY, refetchType: "active" })
     },
   })
 }
@@ -38,8 +38,8 @@ export function useDeleteWorkItem(): UseMutationResult<void, Error, DeleteVariab
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ workItemId }) => deleteWorkItem(workItemId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY })
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: PROJECTS_QUERY_KEY, refetchType: "active" })
     },
   })
 }

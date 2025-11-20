@@ -3,6 +3,7 @@
 		"task-master-ai": {
 			"command": "npx",
 			"args": ["-y", "task-master-ai"],
+			"cwd": "/Users/jiho/Documents/coding/litmers-admin",
 			"env": {
 				"ANTHROPIC_API_KEY": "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"
 			}

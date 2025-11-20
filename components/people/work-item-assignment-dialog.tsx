@@ -47,7 +47,9 @@ export function WorkItemAssignmentDialog({
 
     for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
       const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-      if (settings.workDaysThisMonth.includes(dateStr)) {
+      const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+      const monthWorkDays = settings.workDaysByMonth[monthKey] ?? []
+      if (monthWorkDays.includes(dateStr)) {
         count++
       }
     }

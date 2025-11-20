@@ -1,15 +1,18 @@
 // In-memory data store with audit logging
 
+import {
+  DEFAULT_RESOURCE_FILTERS,
+  type AuditLog,
+  type Settings,
+  type AuditAction,
+  type EntityType,
+  type AuditDiff,
+} from "./types"
 import type {
   Company,
   Person,
   Contract,
   Project,
-  AuditLog,
-  Settings,
-  AuditAction,
-  EntityType,
-  AuditDiff,
   TimeEntry,
 } from "./types"
 
@@ -25,7 +28,8 @@ class DataStore {
     devModes: ["JavaScript", "Node", "No-code", "Python"],
     tags: [],
     workHoursPerDay: 8,
-    workDaysThisMonth: [],
+    workDaysByMonth: {},
+    resourceFilters: { ...DEFAULT_RESOURCE_FILTERS },
   }
 
   private listeners: Set<() => void> = new Set()
@@ -48,15 +52,23 @@ class DataStore {
     diff: AuditDiff[] = [],
   ) {
     const message = this.generateAuditMessage(entityType, entityId, action, diff)
+    const timestamp = new Date()
     const log: AuditLog = {
       id: `audit-${Date.now()}-${Math.random()}`,
       entityType,
       entityId,
       action,
       actor,
-      at: new Date(),
+      actorId: undefined,
+      at: timestamp,
+      performedAt: timestamp,
       diff,
       message,
+      oldValues: null,
+      newValues: null,
+      ipAddress: null,
+      userAgent: null,
+      sessionId: null,
     }
     this.auditLogs.unshift(log)
   }

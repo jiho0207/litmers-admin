@@ -7,10 +7,11 @@ import { cn } from "@/lib/utils"
 
 interface WorkDayCalendarProps {
   selectedDays: string[]
-  onDaysChange: (days: string[]) => void
+  onDaysChange: (days: string[], monthKey: string) => void // monthKey 추가
+  onMonthChange?: (monthKey: string) => void // 월 변경 시 콜백
 }
 
-export function WorkDayCalendar({ selectedDays, onDaysChange }: WorkDayCalendarProps) {
+export function WorkDayCalendar({ selectedDays, onDaysChange, onMonthChange }: WorkDayCalendarProps) {
   const [currentDate, setCurrentDate] = useState(new Date())
 
   const year = currentDate.getFullYear()
@@ -25,19 +26,27 @@ export function WorkDayCalendar({ selectedDays, onDaysChange }: WorkDayCalendarP
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"]
 
   const goToPreviousMonth = () => {
-    setCurrentDate(new Date(year, month - 1, 1))
+    const newDate = new Date(year, month - 1, 1)
+    setCurrentDate(newDate)
+    const newMonthKey = `${newDate.getFullYear()}-${String(newDate.getMonth() + 1).padStart(2, "0")}`
+    onMonthChange?.(newMonthKey)
   }
 
   const goToNextMonth = () => {
-    setCurrentDate(new Date(year, month + 1, 1))
+    const newDate = new Date(year, month + 1, 1)
+    setCurrentDate(newDate)
+    const newMonthKey = `${newDate.getFullYear()}-${String(newDate.getMonth() + 1).padStart(2, "0")}`
+    onMonthChange?.(newMonthKey)
   }
+
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`
 
   const toggleDay = (day: number) => {
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
     if (selectedDays.includes(dateStr)) {
-      onDaysChange(selectedDays.filter((d) => d !== dateStr))
+      onDaysChange(selectedDays.filter((d) => d !== dateStr), monthKey)
     } else {
-      onDaysChange([...selectedDays, dateStr])
+      onDaysChange([...selectedDays, dateStr], monthKey)
     }
   }
 
@@ -51,11 +60,11 @@ export function WorkDayCalendar({ selectedDays, onDaysChange }: WorkDayCalendarP
         weekdays.push(dateStr)
       }
     }
-    onDaysChange(weekdays)
+    onDaysChange(weekdays, monthKey)
   }
 
   const clearAll = () => {
-    onDaysChange([])
+    onDaysChange([], monthKey)
   }
 
   const days = []

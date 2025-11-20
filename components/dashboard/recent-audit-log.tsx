@@ -30,8 +30,8 @@ export function RecentAuditLog() {
           {recentLogs.length === 0 ? (
             <p className="text-sm text-muted-foreground">No change history.</p>
           ) : (
-            recentLogs.map((log) => (
-              <div key={log.id} className="flex items-start gap-3 border-b border-border pb-3 last:border-0">
+            recentLogs.map((log, index) => (
+              <div key={`${log.id}-${index}`} className="flex items-start gap-3 border-b border-border pb-3 last:border-0">
                 <Badge variant="outline" className={entityColors[log.entityType]}>
                   {log.entityType}
                 </Badge>

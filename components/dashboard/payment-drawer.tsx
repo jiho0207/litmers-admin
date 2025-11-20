@@ -21,9 +21,10 @@ import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { format } from "date-fns"
 import { useState, useEffect } from "react"
-import type { Milestone, Project } from "@/lib/types"
-import { useUpdateMilestone, useDeleteMilestone } from "@/lib/hooks/api/use-milestones"
+import type { Milestone, Project, Contract } from "@/lib/types"
+import { useUpdateMilestone, useDeleteMilestone, useCreateMilestone } from "@/lib/hooks/api/use-milestones"
 import { useToast } from "@/hooks/use-toast"
+import { useContractsQuery } from "@/lib/hooks/api/use-contracts"
 
 interface PaymentDrawerProps {
   open: boolean
@@ -38,6 +39,8 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode, con
   const { toast } = useToast()
   const updateMilestone = useUpdateMilestone()
   const deleteMilestone = useDeleteMilestone()
+  const createMilestone = useCreateMilestone()
+  const { data: contracts = [] } = useContractsQuery()
   const [entryMode, setEntryMode] = useState<"manual" | "milestone">("manual")
   const [selectedProjectForMilestone, setSelectedProjectForMilestone] = useState<string>("")
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<string>("")
@@ -104,7 +107,50 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode, con
   }
 
   const handleSave = async () => {
-    if (!payment?.id || !contractId) {
+    try {
+      const finalAmount = formData.paid ? formData.actualAmount : formData.amount
+
+      if (mode === "create") {
+        // Find contract for the selected project
+        const project = projects.find((p) => p.id === formData.projectId)
+        if (!project) {
+          toast({
+            title: "오류",
+            description: "프로젝트를 선택해주세요.",
+            variant: "destructive",
+          })
+          return
+        }
+
+        // Get the first contract for this project
+        const projectContract = contracts.find((c) => project.contractIds.includes(c.id))
+        if (!projectContract) {
+          toast({
+            title: "오류",
+            description: "프로젝트에 연결된 계약을 찾을 수 없습니다.",
+            variant: "destructive",
+          })
+          return
+        }
+
+        await createMilestone.mutateAsync({
+          contractId: projectContract.id,
+          kind: formData.kind,
+          amount: finalAmount,
+          dueDate: formData.dueDate,
+          paid: formData.paid,
+          paidDate: formData.paidDate,
+          memo: formData.memo || undefined,
+        })
+
+        toast({
+          title: "생성 완료",
+          description: "결제 정보가 생성되었습니다.",
+        })
+        onOpenChange(false)
+      } else {
+        // Edit mode
+        if (!payment?.id) {
       toast({
         title: "오류",
         description: "마일스톤 정보가 없습니다.",
@@ -113,8 +159,19 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode, con
       return
     }
 
-    try {
-      const finalAmount = formData.paid ? formData.actualAmount : formData.amount
+        // Find contract for the payment's project
+        const project = projects.find((p) => p.id === payment.projectId)
+        const projectContract = project ? contracts.find((c) => project.contractIds.includes(c.id)) : null
+        const finalContractId = contractId || projectContract?.id
+
+        if (!finalContractId) {
+          toast({
+            title: "오류",
+            description: "계약 정보를 찾을 수 없습니다.",
+            variant: "destructive",
+          })
+          return
+        }
 
       await updateMilestone.mutateAsync({
         id: payment.id,
@@ -133,10 +190,11 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode, con
         description: "결제 정보가 업데이트되었습니다.",
       })
       onOpenChange(false)
+      }
     } catch (error) {
       toast({
-        title: "저장 실패",
-        description: error instanceof Error ? error.message : "결제 정보 업데이트에 실패했습니다.",
+        title: mode === "create" ? "생성 실패" : "저장 실패",
+        description: error instanceof Error ? error.message : `결제 정보 ${mode === "create" ? "생성" : "업데이트"}에 실패했습니다.`,
         variant: "destructive",
       })
     }
@@ -168,8 +226,8 @@ export function PaymentDrawer({ open, onOpenChange, payment, projects, mode, con
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Payment</DialogTitle>
-          <DialogDescription>Enter payment information</DialogDescription>
+          <DialogTitle>{mode === "create" ? "Add Payment" : "Edit Payment"}</DialogTitle>
+          <DialogDescription>{mode === "create" ? "Enter new payment information" : "Update payment information"}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">

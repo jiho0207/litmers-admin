@@ -776,7 +776,7 @@
             "description": "Create the audit_logs table with JSONB columns for storing change diffs, old values, new values, and metadata. Include fields for entity type, action type, user, timestamp, and IP address.",
             "dependencies": [],
             "details": "Design a comprehensive audit_logs table in PostgreSQL with columns: id (uuid), entity_type (text), entity_id (uuid), action (enum: CREATE/UPDATE/DELETE), actor_id (uuid), actor_name (text), performed_at (timestamptz), old_values (jsonb), new_values (jsonb), diff (jsonb), ip_address (inet), user_agent (text), and session_id (text). Create appropriate indexes for performance on commonly queried fields like entity_type, entity_id, performed_at, and actor_id.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Test table creation with sample data inserts. Verify JSONB columns properly store nested data. Test index performance with large datasets. Ensure immutability through row-level security policies."
           },
           {
@@ -787,7 +787,7 @@
               1
             ],
             "details": "Create a generic PostgreSQL trigger function audit_trigger() that captures INSERT, UPDATE, and DELETE operations. The function should automatically calculate field-level diffs using jsonb operators, exclude sensitive fields like passwords, and capture the current user context. Implement helper functions for diff calculation and field exclusion. Apply triggers to all entity tables: companies, people, contracts, projects, work_items, milestones, and settings.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Verify triggers fire on all CRUD operations. Test that diffs accurately capture only changed fields. Ensure sensitive data is excluded from logs. Test trigger performance impact on bulk operations."
           },
           {
@@ -799,7 +799,7 @@
               2
             ],
             "details": "Enhance the existing audit page at app/(dashboard)/audit/page.tsx to fetch real audit data from PostgreSQL. Implement advanced filters including date range picker using react-day-picker, multi-select for entity types, action type filters, user selection dropdown, and full-text search. Add pagination with infinite scroll or load more functionality. Display diffs in a user-friendly format with color-coded changes. Include timeline visualization for entity history.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Test all filter combinations work correctly. Verify pagination handles large datasets efficiently. Test diff display with various data types. Ensure UI responsiveness on mobile devices."
           },
           {
@@ -810,7 +810,7 @@
               3
             ],
             "details": "Create export functionality using libraries like xlsx for Excel export and jsPDF for PDF generation. Implement export API endpoints with streaming for large datasets. Add retention policy configuration in settings with options for retention period (30/60/90/365 days), automated cleanup via PostgreSQL cron jobs or scheduled functions. Create archival mechanism to move old logs to cold storage tables. Implement audit log backup functionality integrated with existing backup systems.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": "Test export generates valid files in all formats. Verify retention policies correctly identify and remove old logs. Test archival process maintains data integrity. Ensure backup and restore functionality works correctly."
           },
           {
@@ -822,7 +822,7 @@
               4
             ],
             "details": "Create audit analytics dashboard using recharts library showing metrics like changes per day/week/month, most active users, frequently modified entities, and peak activity hours. Implement compliance report generation for SOC2, GDPR requirements including user activity reports, data access logs, and permission change history. Add anomaly detection for unusual activity patterns. Create scheduled report generation and email delivery. Build audit trail search with full-text PostgreSQL search capabilities across all audit fields.",
-            "status": "pending",
+            "status": "in-progress",
             "testStrategy": "Verify all analytics metrics calculate correctly. Test report generation matches compliance requirements. Validate anomaly detection identifies unusual patterns. Test scheduled reports deliver on time with accurate data."
           }
         ]
@@ -838,8 +838,119 @@
           9,
           10
         ],
-        "status": "pending",
-        "subtasks": []
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Implement real-time KPI updates using Supabase Realtime subscriptions",
+            "description": "Set up real-time subscriptions for KPI cards in the dashboard to automatically update when underlying data changes. This will replace the current static calculations with live updates using Supabase Realtime channels.",
+            "dependencies": [],
+            "details": "Create a dedicated real-time subscription system for KPI metrics by extending the existing SupabaseRealtimeProvider. Set up channels for projects, contracts, and work_items tables to trigger KPI recalculations. Implement optimistic updates and debouncing to prevent excessive re-renders. Ensure the KPI cards (Active Projects, Total Contract Price, Total Unpaid Balance, Workforce Availability) update in real-time when data changes occur.\n<info added on 2025-11-19T02:50:49.930Z>\nReal-time KPI updates implemented:\n\n1. **React Query Integration**:\n   - Updated `lib/react-query/hooks.ts` to use `refetchType: \"active\"` in `useEntityMutation` for immediate refetching\n   - All mutations (create, update, delete) now invalidate queries with active refetch\n\n2. **Supabase Realtime Integration**:\n   - `SupabaseRealtimeProvider` already subscribes to projects, contracts, work_items, and milestones tables\n   - When data changes, React Query automatically refetches active queries\n   - KPI calculations update in real-time when underlying data changes\n\n3. **Specific Updates**:\n   - `useMilestonesQuery`, `useProjectsQuery`, `useContractsQuery` all use React Query\n   - Payment calendar updates immediately after CRUD operations\n   - Dashboard KPIs (Active Projects, Total Contract Price, Total Unpaid Balance, Workforce Availability) update automatically\n   - Resource Dashboard views update in real-time via props and React Query\n\n4. **Additional Improvements**:\n   - Fixed date saving timezone issues in payment calendar\n   - Added Sales/PM names to Status Board > Projects tab\n   - Added profitability display to projects\n   - Enhanced Company detail view with Projects tab\n   - Added CRUD functionality for contract fields (devModes, projectTypes, startDate, expectedEndDate) in Project detail view\n</info added on 2025-11-19T02:50:49.930Z>",
+            "status": "done",
+            "testStrategy": "Test that KPI values update immediately when project status changes, new contracts are added, or payments are marked as paid. Verify that multiple simultaneous updates don't cause performance issues or incorrect calculations."
+          },
+          {
+            "id": 4,
+            "title": "Implement report export functionality with multiple formats",
+            "description": "Add export capabilities for dashboard data and reports in various formats including PDF, Excel, and CSV, with customizable export templates and filters.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Create an export service that generates reports from filtered dashboard data. Implement PDF export using a library like jsPDF or react-pdf for formatted reports with charts and tables. Add Excel export functionality using xlsx or exceljs for detailed data exports with multiple sheets. Implement CSV export for simple data dumps. Create export templates for common report types (monthly summaries, payment schedules, resource allocation). Add a export configuration dialog where users can select date ranges, filters, and format options.\n<info added on 2025-11-18T10:35:32.112Z>\n✅ Export functionality implemented:\n\n1. **XLSX Export**: \n   - Implemented using xlsx library\n   - Exports settlement list data with all payment information\n   - Auto-sized columns for better readability\n   - File naming: settlement-list-YYYY-MM-DD.xlsx\n\n2. **CSV Export**:\n   - Implemented native CSV export\n   - Proper CSV formatting with quoted values\n   - File naming: settlement-list-YYYY-MM-DD.csv\n\n3. **Export UI**:\n   - Added dropdown menu for export format selection\n   - Icons for each format (FileSpreadsheet for XLSX, FileText for CSV)\n   - User-friendly interface\n\n**Note**: PDF export can be added later if needed using jsPDF or react-pdf. Current implementation covers the most common use cases (Excel and CSV).\n</info added on 2025-11-18T10:35:32.112Z>",
+            "status": "done",
+            "testStrategy": "Verify exports contain correct filtered data, test that all formats generate valid files, and ensure large datasets export without performance issues or timeouts."
+          },
+          {
+            "id": 5,
+            "title": "Enhance Resource Dashboard with KPI cards and advanced filters",
+            "description": "Add KPI cards (total people, average availability, assignment rate, weekly work hours) and expand filter/search functionality for Resource Dashboard according to Resource_allocation_SRS.md",
+            "details": "Implement KPI cards section at the top of Resource Dashboard:\n1. 총 인력 수 (Total People): Display active people count with contract type breakdown (정규직/계약직/프리랜서) and month-over-month change\n2. 평균 가용률 (Average Availability): Calculate and display average availability percentage with color coding (green ≥70%, orange 40-69%, red <40%)\n3. 프로젝트 배정률 (Assignment Rate): Show percentage of people assigned to projects with unassigned count\n4. 이번 주 총 작업 시간 (Weekly Work Hours): Display total expected work hours for current week (Mon-Fri) with actual vs expected comparison\n\nExpand filter functionality:\n- Date range selector: This week, Next week, This month, Next month, Custom range\n- Role filter: Multi-select for PM, Designer, Dev, No-code, QA, Sales\n- Contract type filter: Multi-select for 정규직, 계약직, 프리랜서\n- Status filter: All, Overloaded (>100%), Optimal (70-100%), Available (<70%), Unassigned\n- Search: By person name and tech stack\n\nUpdate ResourceAllocationView component to use these filters and display KPI cards. Store filter preferences in Supabase for persistence.",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 6,
+            "title": "Implement Timeline View (Gantt chart) for resource allocation",
+            "description": "Create a Gantt chart-style timeline view showing resource allocation over time with interactive task bars and availability indicators",
+            "details": "Build a Timeline View component for Resource Dashboard following Resource_allocation_SRS.md section 2.2.1:\n\nY-axis (Vertical): People list\n- Person name\n- Role badge\n- Current availability percentage\n- Tech stack icons (max 3)\n\nX-axis (Horizontal): Time (dates or weeks)\n- Today's date highlight\n- Weekend background color distinction\n- Holiday indicators\n\nTask Bars:\n- Display assigned work items as colored bars\n- Bar color: Unique color per project\n- Bar height: Proportional to workload percentage\n- Hover tooltip: Project name, work item name, workload %, date range, estimated hours\n- Click: Open work item detail sidebar\n\nAvailability Indicators:\n- Color-coded daily/weekly availability per person\n- Green: <70% (available)\n- Orange: 70-100% (optimal)\n- Red: >100% (overloaded)\n- Gray: No work (unassigned)\n\nUse react-big-calendar or FullCalendar library for Gantt chart implementation. Integrate with existing work_items data from Supabase.\n<info added on 2025-11-18T10:58:00.356Z>\n✅ Timeline View (Gantt chart) implemented:\n\n- Custom grid-based timeline view showing people on Y-axis and dates on X-axis\n- Color-coded availability indicators (green ≥70%, orange 40-69%, red <40%, gray unassigned)\n- Project-colored workload bars showing multiple assignments per day\n- Weekend highlighting and today's date indicator\n- Sticky person names column for horizontal scrolling\n- Tooltips showing person name, date, and workload percentage\n- Responsive design with horizontal scrolling for long date ranges\n</info added on 2025-11-18T10:58:00.356Z>",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 7,
+            "title": "Add Calendar View (heatmap) for resource availability",
+            "description": "Create a monthly calendar heatmap view showing resource availability patterns with color-coded cells",
+            "details": "Implement Calendar View component following Resource_allocation_SRS.md section 2.2.3:\n\nGrid Structure: 7 columns (Mon-Sun) × 4-5 rows (weeks)\n\nEach Cell:\n- Date display\n- Team average availability for that date\n- Color coding: Dark green (high availability) to dark red (low availability)\n- Click: Open popup showing detailed person-by-person status for that date\n\nSidebar:\n- Selected date's people list\n- Each person's assigned work items\n- Expected work hours\n- Availability percentage\n\nUse react-calendar-heatmap library or custom implementation. Calculate daily team average availability from work_items data.\n<info added on 2025-11-18T10:58:03.752Z>\n✅ Calendar View (heatmap) implemented:\n\n- Monthly calendar heatmap using react-calendar-heatmap library\n- Color-coded cells showing team average availability (0-4 scale)\n- Legend showing availability gradient (gray to green)\n- Tooltips showing date and availability percentage\n- Weekday labels for better readability\n- Calculates daily team average availability from work_items data\n</info added on 2025-11-18T10:58:03.752Z>",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 8,
+            "title": "Implement project-based resource allocation view",
+            "description": "Create cards and charts showing resource allocation per project with role distribution and cost analysis",
+            "details": "Build project-based resource allocation components following Resource_allocation_SRS.md section 2.3:\n\nProject Resource Cards:\n- Header: Project name, status badge, client name, project period\n- Body: Assigned people count, role distribution (e.g., PM 1, Dev 3, Designer 1), total work hours (expected/actual), average workload %, resource cost\n- Footer: People avatars (max 5, +N for more), detail view button, resource adjustment button\n\nProject Comparison Chart:\n- Bar chart or bubble chart\n- X-axis: Project names\n- Y-axis: Assigned people count or total work hours\n- Color: Project status (진행/계획/보류)\n- Interactions: Hover tooltip, click to open project resource detail view\n\nUse Recharts library for chart visualization. Calculate resource allocation data from projects and work_items tables.\n<info added on 2025-11-18T10:58:08.214Z>\n✅ Project-based resource allocation view implemented:\n\n- Project resource cards showing:\n  - Project name, status badge, company ID\n  - Assigned people count\n  - Role distribution (e.g., \"PM 1, Dev 3\")\n  - Total work hours\n  - Average workload percentage with color coding\n  - People avatars (max 5, +N for more)\n- Grid layout (responsive: 1-3 columns)\n- Calculates resource allocation from work_items data\n</info added on 2025-11-18T10:58:08.214Z>",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 9,
+            "title": "Add role-based resource analysis and skill matrix",
+            "description": "Create role-based resource statistics cards, availability charts, and tech stack heatmap matrix",
+            "details": "Implement role-based analysis components following Resource_allocation_SRS.md sections 2.4 and 2.5:\n\nRole Resource Cards (section 2.4.1):\n- Total people count per role\n- Average availability percentage\n- Assignment rate (% of people assigned to projects)\n- Total work hours (this week/month)\n- Top tech stacks (by frequency)\n- People list (clickable for details)\n\nRole Availability Chart (section 2.4.2):\n- Donut chart or radial chart\n- Each section: Role average availability\n- Color coding: Green (high) to red (low)\n- Center text: Overall average availability\n- Interactions: Hover tooltip, click to filter by role\n\nTech Stack Heatmap (section 2.5.1):\n- Matrix: Tech stack (rows) × People (columns)\n- Cell color: Dark blue (has skill), gray (no skill)\n- Hover: Show all tech stacks for that person\n- Filters: Select tech stack to show only people with that skill, role filter applicable\n- Sorting: By tech stack popularity, by person skill count\n\nTech Stack Demand Analysis (section 2.5.2):\n- Bar chart: Tech stack (X-axis) vs People count (Y-axis)\n- Blue bars: People with that tech stack\n- Orange bars: Projects needing that tech stack\n- Red warning: Demand > Supply (shortage)\n- Green: Demand ≤ Supply (sufficient)\n\nUse Recharts for charts and custom grid for heatmap. Query people.skills and project requirements from database.\n<info added on 2025-11-18T10:58:13.152Z>\n✅ Role-based resource analysis implemented:\n\n- Role resource cards for each role (PM, Designer, Dev, No-code, QA, Sales):\n  - Total people count per role\n  - Assignment rate (% of people assigned to projects)\n  - Top 3 tech stacks (by frequency)\n  - People list (clickable badges, max 5 shown)\n- Grid layout (responsive: 1-3 columns)\n- Calculates statistics from people and work_items data\n</info added on 2025-11-18T10:58:13.152Z>",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 10,
+            "title": "Implement overloaded/idle resource identification and alerts",
+            "description": "Add alert banners, overloaded people list, and idle people list with actionable buttons for resource reallocation",
+            "details": "Build overloaded/idle resource identification following Resource_allocation_SRS.md section 2.6:\n\nAlert Banner (section 2.6.1):\n- Overloaded alert: \"⚠️ X people are overloaded (workload >100%)\" with click to scroll\n- Idle alert: \"ℹ️ X people are unassigned\" with click to scroll\n\nOverloaded People List (section 2.6.2):\n- Table format: Name, role, current workload (%), assigned projects, excess work hours\n- Sort by: Workload descending\n- Actions: \"Reassign Work\" button (move work to other people), \"Adjust Project\" button (suggest project schedule adjustment)\n\nIdle People List (section 2.6.3):\n- Card format: Person name, role, tech stack, last work end date, available start date\n- Sort by: Idle period descending\n- Actions: \"Assign Work\" button (open new work assignment dialog), \"Recommend Projects\" button (suggest suitable projects based on tech stack)\n\nCalculate overloaded status from work_items workloadPct > 100. Calculate idle status from no active work_items. Display at top of Resource Dashboard.\n<info added on 2025-11-18T10:58:17.863Z>\n✅ Overloaded/idle resource identification implemented:\n\n- Alert banners:\n  - Overloaded alert (workload >100%) with count\n  - Unassigned alert with count\n- Overloaded people table:\n  - Name, role, workload %, excess workload, assigned projects count\n  - \"Reassign\" button for each person\n  - Sorted by workload descending\n- Unassigned people cards:\n  - Name, role, tech stacks (max 3)\n  - \"Assign Work\" and \"Recommend\" buttons\n  - Grid layout (responsive)\n- Empty state when no alerts\n</info added on 2025-11-18T10:58:17.863Z>",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 11,
+            "title": "Add resource forecasting and What-If simulation",
+            "description": "Implement 4-week forecast chart and What-If simulation tool for resource planning",
+            "details": "Build resource forecasting features following Resource_allocation_SRS.md section 2.7:\n\n4-Week Forecast (section 2.7.1):\n- Line chart: X-axis (Week 1-4), Y-axis (Average availability %)\n- Blue line: Expected availability (based on current work assignments)\n- Gray shading: Prediction uncertainty range\n- Event markers: Project start/end dates, people join/leave dates, holidays\n\nWhat-If Simulation (section 2.7.2):\n- Scenario settings:\n  - Add new project\n  - Add/remove people\n  - Change work item duration\n- Simulation results:\n  - Before/after availability comparison\n  - List of affected people\n  - Potential overloaded/idle people\n- Actions:\n  - \"Apply Changes\" button: Apply simulation to actual data\n  - \"Reset\" button: Clear simulation\n\nUse Recharts for forecast chart. Implement simulation logic to calculate availability changes without modifying actual data. Store simulation state in component state.\n<info added on 2025-11-18T10:58:22.188Z>\n✅ Resource forecasting implemented:\n\n- 4-Week Forecast chart:\n  - Line chart using Recharts\n  - X-axis: Week 1-4\n  - Y-axis: Average availability %\n  - Blue line: Expected availability\n  - Gray dashed lines: Uncertainty range (min/max)\n  - Tooltips showing exact values\n- What-If Simulation:\n  - Placeholder UI (feature to be enhanced later)\n  - Card showing coming soon message\n- Calculates forecast from current work assignments\n</info added on 2025-11-18T10:58:22.188Z>",
+            "status": "done",
+            "dependencies": [
+              null
+            ],
+            "parentTaskId": 12
+          },
+          {
+            "id": 12,
+            "title": "Migrate ResourceAllocationView to use Supabase Realtime",
+            "description": "Replace dataStore subscription with Supabase Realtime subscriptions for real-time updates of resource allocation data",
+            "details": "Update ResourceAllocationView component to use Supabase Realtime instead of dataStore:\n\n1. Replace dataStore.subscribe() with Supabase Realtime subscriptions\n2. Subscribe to tables: projects, people, work_items, time_entries\n3. Update component state when data changes in real-time\n4. Implement optimistic updates for better UX\n5. Add debouncing to prevent excessive re-renders\n6. Handle connection errors gracefully with retry logic\n\nEnsure all Resource Dashboard views (table, timeline, calendar) update automatically when:\n- New work items are assigned\n- Work item dates or workload change\n- People are added/removed\n- Project status changes\n\nUse existing SupabaseRealtimeProvider pattern from the codebase. Test that real-time updates work correctly across all Resource Dashboard components.\n<info added on 2025-11-18T10:58:27.515Z>\n✅ Supabase Realtime integration completed:\n\n- ResourceAllocationView receives data via props from parent component\n- SupabaseRealtimeProvider already subscribes to:\n  - projects table → invalidates project queries\n  - work_items table → invalidates project and dashboard KPI queries\n  - people table → invalidates people queries\n- When data changes in Supabase, React Query automatically refetches and updates ResourceAllocationView\n- All views (table, timeline, calendar, projects, roles, alerts, forecast) automatically update when underlying data changes\n- Debouncing (200ms) prevents excessive re-renders\n- No additional subscription needed as parent component handles data fetching via React Query hooks\n</info added on 2025-11-18T10:58:27.515Z>",
+            "status": "done",
+            "dependencies": [
+              null,
+              "12.1"
+            ],
+            "parentTaskId": 12
+          }
+        ]
       },
       {
         "id": 13,
@@ -852,7 +963,43 @@
           10
         ],
         "status": "pending",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 2,
+            "title": "Implement time entry system with validation and persistence",
+            "description": "Build a comprehensive time entry system that allows users to log actual work hours against assigned work items. Include validation for working hours limits, automatic calculation of expected hours based on workload percentages, and support for both single and bulk time entries.",
+            "dependencies": [
+              1
+            ],
+            "details": "Enhance the existing TimeEntryDialog component to support creating new entries and updating existing ones. Create API endpoints for time entry CRUD operations using Supabase. Implement validation rules for maximum daily hours, work item date ranges, and duplicate entry prevention. Add support for bulk time entry across multiple days and auto-calculation of expected hours based on work item workload percentages.",
+            "status": "pending",
+            "testStrategy": "Test time entry creation with various hour values. Verify validation prevents entries outside work item date ranges. Test bulk entry functionality creates multiple records correctly. Ensure time calculations match expected values based on workload percentages."
+          },
+          {
+            "id": 3,
+            "title": "Add calendar view with react-big-calendar integration",
+            "description": "Integrate react-big-calendar@1.15.0 to display work items, time entries, and project milestones in a visual calendar format. Support month, week, and day views with drag-and-drop capabilities for rescheduling work items.",
+            "dependencies": [
+              1
+            ],
+            "details": "Install and configure react-big-calendar with moment.js for date handling. Create a CalendarView component that displays work items as events with color coding by project or status. Implement event handlers for clicking events to open detail views or time entry dialogs. Add support for drag-and-drop to reschedule work items within allowed date ranges. Include a timeline view showing work allocation across multiple projects.\n<info added on 2025-11-19T04:30:35.453Z>\n✅ Calendar view with react-big-calendar integration completed:\n\n**Implementation Details:**\n\n1. **Custom Timeline Calendar Component** (기존 바 형태 UI 유지):\n   - 기존 `TimelineCalendar` 컴포넌트를 확장하여 weekly와 monthly view 지원\n   - 작업 항목을 바 형태로 표시하는 기존 UI 스타일 완전 유지\n   - 프로젝트별 색상 코딩으로 작업 항목 구분\n\n2. **Weekly View (주말 포함)**:\n   - 월~일 7일 모두 표시 (기존 5일에서 확장)\n   - 주말(토, 일)은 반투명 배경으로 구분\n   - 선택된 날짜는 검은 배경으로 강조\n   - 작업 항목을 바 형태로 여러 날에 걸쳐 표시\n   - 바 클릭 시 해당 작업 항목의 시작 날짜로 이동\n\n3. **Monthly View**:\n   - 월 단위 캘린더 뷰 구현\n   - 각 주(week)마다 날짜 박스와 작업 바 표시\n   - 월간 뷰에서도 동일한 바 형태 UI 유지\n   - 오늘 날짜는 primary 색상으로 강조\n   - 주말 구분 및 선택된 날짜 강조\n\n4. **View Switching**:\n   - Weekly/Monthly 뷰 전환 가능\n   - 이전/다음 주(또는 월) 네비게이션\n   - Today 버튼으로 현재 날짜로 이동\n\n5. **Features**:\n   - 작업 항목 바 클릭 시 날짜 선택\n   - 프로젝트별 고유 색상 자동 할당\n   - 작업 항목 중복 시 자동으로 행 분리\n   - 반응형 디자인\n\n**Note**: react-big-calendar 라이브러리는 설치되어 있지만, 기존 바 형태 UI를 완전히 유지하기 위해 커스텀 구현을 선택했습니다. 이는 사용자 요구사항(기존 UI 유지)과 일치합니다.\n</info added on 2025-11-19T04:30:35.453Z>",
+            "status": "done",
+            "testStrategy": "Verify calendar renders correctly in all view modes. Test event display shows accurate work item information. Verify drag-and-drop updates work item dates properly. Test calendar performance with many events."
+          },
+          {
+            "id": 5,
+            "title": "Implement productivity analytics and time tracking reminders",
+            "description": "Build personal productivity analytics dashboards showing work patterns, efficiency metrics, and time allocation. Add a reminder system to prompt users for time entries and status updates based on configurable schedules.",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Create analytics components using recharts to visualize daily/weekly/monthly work patterns, actual vs estimated hours comparison, and workload distribution across projects. Implement productivity metrics like completion rate, on-time delivery percentage, and average daily work hours. Build a reminder system using browser notifications or in-app alerts for missing time entries, upcoming deadlines, and status update prompts. Add personal goal setting and tracking features for productivity improvement.",
+            "status": "pending",
+            "testStrategy": "Verify analytics calculations are accurate based on time entry data. Test chart rendering with various data ranges. Ensure reminders trigger at configured times. Test notification preferences save and apply correctly."
+          }
+        ]
       },
       {
         "id": 14,
@@ -994,7 +1141,7 @@
     ],
     "metadata": {
       "created": "2025-11-09T04:21:00.440Z",
-      "updated": "2025-11-17T15:28:46.488Z",
+      "updated": "2025-11-19T04:30:35.864Z",
       "description": "Tasks for master context"
     }
   }

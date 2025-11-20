@@ -1,0 +1,60 @@
+---
+description: When editing or creating any backend API-related file.
+alwaysApply: false
+---
+# 🔥 API & Swagger Documentation Rule (Cursor Project Rule)
+
+Whenever you create, modify, move, or delete any backend API endpoint,
+you MUST update the Swagger documentation accordingly.
+
+This rule is mandatory and applies to ALL files inside:
+- /src/routes/**
+- /src/controllers/**
+- /src/services/**
+- /src/schemas/**
+- /src/api/**
+- or any file that introduces or changes an API.
+
+## When writing new APIs:
+- Automatically create or update the Swagger spec inside:
+  /docs/swagger.yaml   (or swagger.json if applicable)
+
+## Required Swagger fields:
+- tags
+- summary
+- description
+- parameters (path, query, body)
+- requestBody schema
+- responses (≥ 200 & 400 required)
+- security (if the endpoint requires auth)
+
+## Example for Swagger entry (OpenAPI 3.0):
+paths:
+  /api/v1/example:
+    post:
+      tags:
+        - Example
+      summary: Create an example item
+      description: Creates a new item in the example collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExampleCreateDto"
+      responses:
+        "200":
+          description: Success
+        "400":
+          description: Validation error
+
+## Automatic behavior required:
+- If Swagger documentation is missing → generate it automatically.
+- If API structure changes → reflect changes in Swagger immediately.
+- Never leave an endpoint undocumented.
+- Never generate placeholder or incomplete Swagger entries.
+
+## Enforcement:
+If Swagger documentation is missing, outdated, inconsistent, or incomplete,
+Cursor should warn the user and auto-generate the correct Swagger entry.
+

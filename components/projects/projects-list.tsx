@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Pencil, Trash2 } from "lucide-react"
 import type { Project } from "@/lib/types"
+import { useMemo } from "react"
 
 interface ProjectsListProps {
   projects: Project[]
@@ -23,7 +24,33 @@ const statusColors = {
   보류: "bg-yellow-100 text-yellow-800",
 }
 
+// Calculate profitability color
+const getProfitabilityColor = (profitability: number) => {
+  if (profitability >= 70) return "text-emerald-600 font-semibold"
+  if (profitability >= 50) return "text-emerald-500 font-semibold"
+  if (profitability >= 30) return "text-amber-500 font-semibold"
+  if (profitability >= 10) return "text-orange-500 font-semibold"
+  return "text-red-500 font-semibold"
+}
+
+const getProfitabilityBgColor = (profitability: number) => {
+  if (profitability >= 70) return "bg-emerald-50"
+  if (profitability >= 50) return "bg-emerald-50/50"
+  if (profitability >= 30) return "bg-amber-50"
+  if (profitability >= 10) return "bg-orange-50"
+  return "bg-red-50"
+}
+
 export function ProjectsList({ projects, contracts, companies, people, onRowClick, onEdit, onDelete }: ProjectsListProps) {
+  const projectsWithProfitability = useMemo(() => {
+    return projects.map((project) => {
+      const totalEstimatedCost = (project.workItems || []).reduce((sum, wi) => sum + (wi.estimatedCost || 0), 0)
+      const contractAmount = project.amount || 0
+      const profitability = contractAmount > 0 ? 100 * (1 - totalEstimatedCost / contractAmount) : 0
+      return { project, profitability }
+    })
+  }, [projects])
+
   return (
     <div className="rounded-lg border border-border bg-card">
       <Table>
@@ -32,20 +59,21 @@ export function ProjectsList({ projects, contracts, companies, people, onRowClic
             <TableHead>Project Name</TableHead>
             <TableHead>Client</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Profitability</TableHead>
             <TableHead>Task Count</TableHead>
             <TableHead>PM</TableHead>
             {(onEdit || onDelete) && <TableHead className="text-right">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {projects.length === 0 ? (
+          {projectsWithProfitability.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={onEdit || onDelete ? 6 : 5} className="text-center text-muted-foreground">
+              <TableCell colSpan={onEdit || onDelete ? 7 : 6} className="text-center text-muted-foreground">
                 No projects found.
               </TableCell>
             </TableRow>
           ) : (
-            projects.map((project) => {
+            projectsWithProfitability.map(({ project, profitability }) => {
               const contract = contracts.find((c) => project.contractIds.includes(c.id)) // Changed: contractIds is now an array
               const company = companies.find((c) => c.id === contract?.companyId)
               const pmWorkItems = project.workItems.filter((w) => w.role === "PM")
@@ -55,7 +83,7 @@ export function ProjectsList({ projects, contracts, companies, people, onRowClic
               return (
                 <TableRow
                   key={project.id}
-                  className="hover:bg-accent"
+                  className={`hover:bg-accent ${getProfitabilityBgColor(profitability)}`}
                 >
                   <TableCell 
                     className="font-medium cursor-pointer"
@@ -76,6 +104,12 @@ export function ProjectsList({ projects, contracts, companies, people, onRowClic
                     <Badge variant="outline" className={statusColors[project.status]}>
                       {project.status}
                     </Badge>
+                  </TableCell>
+                  <TableCell 
+                    className={`cursor-pointer ${getProfitabilityColor(profitability)}`}
+                    onClick={() => onRowClick(project)}
+                  >
+                    {profitability.toFixed(1)}%
                   </TableCell>
                   <TableCell 
                     className="cursor-pointer"

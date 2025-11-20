@@ -95,8 +95,8 @@ export function useSettings() {
         queryClient.setQueryData(["settings"], context.previous)
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["settings"] })
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["settings"] })
     },
   })
 

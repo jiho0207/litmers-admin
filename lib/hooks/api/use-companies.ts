@@ -116,8 +116,8 @@ export function useCompanies(options?: { search?: string; enabled?: boolean }) {
         queryClient.setQueryData(["companies", searchKey], context.previous)
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["companies"] })
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["companies"] })
     },
   })
 
@@ -151,8 +151,8 @@ export function useCompanies(options?: { search?: string; enabled?: boolean }) {
         queryClient.setQueryData(["companies", searchKey], context.previous)
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["companies"] })
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["companies"] })
     },
   })
 
@@ -181,8 +181,8 @@ export function useCompanies(options?: { search?: string; enabled?: boolean }) {
         queryClient.setQueryData(["companies", searchKey], context.previous)
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["companies"] })
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["companies"] })
     },
   })
 

@@ -1,11 +1,12 @@
 "use client"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { useStore } from "@/lib/hooks/use-store"
+import { useProjectsQuery } from "@/lib/hooks/api/use-projects"
+import { useContractsQuery } from "@/lib/hooks/api/use-contracts"
 import { formatCurrency } from "@/lib/utils/format"
 import { Calendar, ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { PaymentDrawer } from "./payment-drawer"
 import type { Milestone } from "@/lib/types"
 
@@ -14,13 +15,26 @@ interface EnhancedPaymentCalendarProps {
 }
 
 export function EnhancedPaymentCalendar({ filteredProjects }: EnhancedPaymentCalendarProps) {
-  const { projects } = useStore()
+  const { data: projects = [] } = useProjectsQuery()
+  const { data: contracts = [] } = useContractsQuery()
   const [currentDate, setCurrentDate] = useState(new Date())
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [selectedPayment, setSelectedPayment] = useState<
-    (Milestone & { projectId: string; projectName: string }) | undefined
+    (Milestone & { projectId: string; projectName: string; contractId?: string }) | undefined
   >()
   const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create")
+
+  // Create a map of projectId -> contractId for quick lookup
+  const projectContractMap = useMemo(() => {
+    const map = new Map<string, string>()
+    projects.forEach((project) => {
+      const contract = contracts.find((c) => project.contractIds.includes(c.id))
+      if (contract) {
+        map.set(project.id, contract.id)
+      }
+    })
+    return map
+  }, [projects, contracts])
 
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
@@ -80,7 +94,8 @@ export function EnhancedPaymentCalendar({ filteredProjects }: EnhancedPaymentCal
   }
 
   const handleEditPayment = (payment: Milestone & { projectId: string; projectName: string }) => {
-    setSelectedPayment(payment)
+    const contractId = projectContractMap.get(payment.projectId)
+    setSelectedPayment({ ...payment, contractId })
     setDrawerMode("edit")
     setDrawerOpen(true)
   }

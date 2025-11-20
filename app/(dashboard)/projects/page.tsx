@@ -1,18 +1,27 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
-import { Plus } from "lucide-react"
+import { Plus, FileText, DollarSign, AlertCircle, Users } from "lucide-react"
 import { ProjectsList } from "@/components/projects/projects-list"
 import { ProjectDetailView } from "@/components/projects/project-detail-view"
-import { ProjectFormDialog } from "@/components/projects/project-form-dialog"
+import { ProjectFormDialog, type ProjectFormValues } from "@/components/projects/project-form-dialog"
+import { KPICard } from "@/components/dashboard/kpi-card"
+import { EnhancedPaymentCalendar } from "@/components/dashboard/enhanced-payment-calendar"
+import { SettlementList } from "@/components/dashboard/settlement-list"
+import { RecentAuditLog } from "@/components/dashboard/recent-audit-log"
+import { DashboardFilters } from "@/components/dashboard/dashboard-filters"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useProjectsQuery, useCreateProject, useUpdateProject, useDeleteProject } from "@/lib/hooks/api/use-projects"
-import { useContractsQuery, useCreateContract, useUpdateContract } from "@/lib/hooks/api/use-contracts"
+import { useContractsQuery, useUpdateContract } from "@/lib/hooks/api/use-contracts"
 import { useCompanies, useCreateCompany } from "@/lib/hooks/api/use-companies"
 import { usePeopleQuery } from "@/lib/hooks/api/use-people"
 import { useSettings } from "@/lib/hooks/api/use-settings"
 import { useStore } from "@/lib/hooks/use-store"
 import { useAssignmentNotifications, type AssignmentEvent } from "@/lib/hooks/use-assignment-notifications"
+import { applyDashboardProjectFilters, useDashboardKpis } from "@/lib/hooks/api/use-dashboard-kpis"
+import { formatCurrency } from "@/lib/utils/format"
+import { seedData } from "@/lib/seed-data"
 import type { Project, Contract, Company } from "@/lib/types"
 import { useToast } from "@/hooks/use-toast"
 
@@ -26,13 +35,47 @@ export default function ProjectsPage() {
   const createProject = useCreateProject()
   const updateProject = useUpdateProject()
   const deleteProject = useDeleteProject()
-  const createContract = useCreateContract()
   const updateContract = useUpdateContract()
   const createCompany = useCreateCompany()
   const { toast } = useToast()
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingProject, setEditingProject] = useState<Project | null>(null)
+
+  // Project Dashboard state
+  const [dateRange, setDateRange] = useState({
+    from: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    to: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0),
+  })
+  const [selectedProjects, setSelectedProjects] = useState<string[]>([])
+  const [selectedStatus, setSelectedStatus] = useState("all")
+  const [selectedPM, setSelectedPM] = useState("all")
+
+  useEffect(() => {
+    if (projects.length === 0) {
+      seedData()
+    }
+  }, [projects.length])
+
+  const projectFilterKey = useMemo(() => selectedProjects.slice().sort().join(","), [selectedProjects])
+
+  const kpiFilters = useMemo(
+    () => ({
+      projectIds: [...selectedProjects],
+      status: selectedStatus,
+      pmId: selectedPM,
+      from: dateRange.from,
+      to: dateRange.to,
+    }),
+    [projectFilterKey, selectedStatus, selectedPM, dateRange.from, dateRange.to],
+  )
+
+  const filteredProjects = useMemo(
+    () => applyDashboardProjectFilters(projects, kpiFilters),
+    [projects, kpiFilters],
+  )
+
+  const { data: kpis, isFetching: isKpiLoading } = useDashboardKpis(kpiFilters)
   const assignmentNotificationHandler = useCallback(
     (event: AssignmentEvent) => {
       const person = people.find((p) => p.id === event.workItem.assigneeId)
@@ -87,101 +130,69 @@ export default function ProjectsPage() {
     }
   }
 
-  const handleCreate = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
-    try {
-      const contractId = crypto.randomUUID()
-      const projectId = crypto.randomUUID()
+  const toProjectFormValues = (project?: Project | null): ProjectFormValues => ({
+    projectName: project?.name ?? "",
+    companyId: project?.companyId ?? "",
+    pmOwnerId: project?.pmOwnerId ?? "",
+    notes: project?.notes ?? "",
+  })
 
-      const newContract: Contract = {
-        ...contractData,
-        id: contractId,
-        projectId: projectId,
-        amount: (contractData.milestones ?? []).reduce((sum, milestone) => sum + milestone.amount, 0),
-        milestones: contractData.milestones ?? [], // Add milestones to contract
-        createdAt: new Date(),
-        updatedAt: new Date(),
+  const handleProjectFormSubmit = async (values: ProjectFormValues) => {
+    if (editingProject) {
+      try {
+        await updateProject.mutateAsync({
+          id: editingProject.id,
+          updates: {
+            name: values.projectName.trim(),
+            companyId: values.companyId,
+            pmOwnerId: values.pmOwnerId,
+            notes: values.notes,
+          },
+        })
+        toast({
+          title: "Update Complete",
+          description: "Project has been updated.",
+        })
+        setDialogOpen(false)
+        setEditingProject(null)
+      } catch (error) {
+        toast({
+          title: "Update Failed",
+          description: error instanceof Error ? error.message : "Failed to update project.",
+          variant: "destructive",
+        })
       }
+      return
+    }
 
+    try {
       const newProject: Project = {
-        id: projectId,
-        contractIds: [], // Start with empty array - contract will update this after creation
-        name: contractData.projectName,
-        status: "진행",
-        salesOwnerId: contractData.salesOwnerId,
-        pmOwnerId: contractData.pmOwnerId,
-        companyId: contractData.companyId,
-        contractType: contractData.contractType,
-        projectTypes: contractData.projectTypes,
-        devModes: contractData.devModes,
-        amount: (contractData.milestones ?? []).reduce((sum, milestone) => sum + milestone.amount, 0),
-        depositDate: contractData.depositDate,
-        startDate: contractData.startDate,
-        expectedEndDate: contractData.expectedEndDate,
-        actualEndDate: contractData.actualEndDate,
-        notes: contractData.notes,
-        milestones: contractData.milestones ?? [],
+        id: crypto.randomUUID(),
+        name: values.projectName.trim(),
+        contractIds: [],
+        status: "계획",
+        salesOwnerId: "",
+        pmOwnerId: values.pmOwnerId,
+        companyId: values.companyId,
+        projectTypes: [],
+        notes: values.notes,
         workItems: [],
         createdAt: new Date(),
         updatedAt: new Date(),
-      }
+      } as Project
 
-      // Create project first with empty contract_ids, then contract (contract will update project's contract_ids)
       await createProject.mutateAsync(newProject)
-      await createContract.mutateAsync(newContract)
-
       toast({
         title: "Registration Complete",
-        description: "New project and contract have been registered.",
+        description: "New project has been registered.",
       })
       setDialogOpen(false)
     } catch (error) {
       toast({
         title: "Registration Failed",
-        description: error instanceof Error ? error.message : "Failed to register project and contract.",
+        description: error instanceof Error ? error.message : "Failed to register project.",
         variant: "destructive",
       })
-    }
-  }
-
-  // Helper function to convert Project to Contract data for editing
-  const projectToContractData = (project: Project, contracts: Contract[]): Omit<Contract, "id" | "createdAt" | "updatedAt"> => {
-    const contract = contracts.find((c) => project.contractIds.includes(c.id))
-    if (!contract) {
-      // Fallback to project data if contract not found
-      return {
-        projectId: project.id,
-        projectName: project.name,
-        companyId: project.companyId,
-        salesOwnerId: project.salesOwnerId,
-        pmOwnerId: project.pmOwnerId,
-        contractType: project.contractType,
-        projectTypes: project.projectTypes,
-        devModes: project.devModes,
-        amount: project.amount,
-        depositDate: project.depositDate,
-        startDate: project.startDate,
-        expectedEndDate: project.expectedEndDate,
-        actualEndDate: project.actualEndDate,
-        notes: project.notes,
-        milestones: project.milestones,
-      }
-    }
-    return {
-      projectId: contract.projectId,
-      projectName: contract.projectName,
-      companyId: contract.companyId,
-      salesOwnerId: contract.salesOwnerId,
-      pmOwnerId: contract.pmOwnerId,
-      contractType: contract.contractType,
-      projectTypes: contract.projectTypes,
-      devModes: contract.devModes,
-      amount: contract.amount,
-      depositDate: contract.depositDate,
-      startDate: contract.startDate,
-      expectedEndDate: contract.expectedEndDate,
-      actualEndDate: contract.actualEndDate,
-      notes: contract.notes,
-      milestones: contract.milestones,
     }
   }
 
@@ -208,59 +219,6 @@ export default function ProjectsPage() {
       toast({
         title: "Delete Failed",
         description: error instanceof Error ? error.message : "Failed to delete project.",
-        variant: "destructive",
-      })
-    }
-  }
-
-  const handleUpdateProject = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
-    if (!editingProject) return
-
-    try {
-      // Find the contract associated with this project
-      const contract = contracts.find((c) => editingProject.contractIds.includes(c.id))
-      if (!contract) {
-        throw new Error("Contract not found for this project")
-      }
-
-      // Update contract
-      const contractUpdates: Partial<Contract> = {
-        projectName: contractData.projectName,
-        companyId: contractData.companyId,
-        salesOwnerId: contractData.salesOwnerId,
-        pmOwnerId: contractData.pmOwnerId,
-        contractType: contractData.contractType,
-        projectTypes: contractData.projectTypes,
-        devModes: contractData.devModes,
-        depositDate: contractData.depositDate,
-        startDate: contractData.startDate,
-        expectedEndDate: contractData.expectedEndDate,
-        actualEndDate: contractData.actualEndDate,
-        notes: contractData.notes,
-        milestones: contractData.milestones ?? [],
-        amount: (contractData.milestones ?? []).reduce((sum, milestone) => sum + milestone.amount, 0),
-      }
-
-      await updateContract.mutateAsync({ id: contract.id, updates: contractUpdates })
-
-      // Update project
-      const projectUpdates: Partial<Project> = {
-        name: contractData.projectName,
-        status: editingProject.status, // Keep existing status
-      }
-
-      await updateProject.mutateAsync({ id: editingProject.id, updates: projectUpdates })
-
-      toast({
-        title: "Update Complete",
-        description: "Project and contract have been updated.",
-      })
-      setDialogOpen(false)
-      setEditingProject(null)
-    } catch (error) {
-      toast({
-        title: "Update Failed",
-        description: error instanceof Error ? error.message : "Failed to update project and contract.",
         variant: "destructive",
       })
     }
@@ -312,9 +270,83 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold text-foreground">Project Management</h1>
+        <p className="text-sm text-muted-foreground mt-1">Manage projects and view project analytics</p>
+      </div>
+
+      <Tabs defaultValue="dashboard" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="dashboard">Project Dashboard</TabsTrigger>
+          <TabsTrigger value="list">Project List</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="dashboard" className="space-y-6">
+          <DashboardFilters
+            projects={projects}
+            people={people}
+            dateRange={dateRange}
+            selectedProjects={selectedProjects}
+            selectedStatus={selectedStatus}
+            selectedPM={selectedPM}
+            onDateRangeChange={setDateRange}
+            onProjectsChange={setSelectedProjects}
+            onStatusChange={setSelectedStatus}
+            onPMChange={setSelectedPM}
+          />
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <KPICard
+              title="Active Projects"
+              value={isKpiLoading ? "…" : kpis.activeProjects}
+              icon={FileText}
+              description="Currently in progress"
+            />
+            <KPICard
+              title="Total Contract Price"
+              value={isKpiLoading ? "…" : formatCurrency(kpis.totalContractPrice)}
+              icon={DollarSign}
+              description="Selected projects"
+            />
+            <KPICard
+              title="Total Unpaid Balance"
+              value={isKpiLoading ? "…" : formatCurrency(kpis.totalUnpaidBalance)}
+              icon={AlertCircle}
+              description="Unpaid amount"
+            />
+            <KPICard
+              title="Workforce Availability"
+              value={isKpiLoading ? "…" : `${Math.round(kpis.workforceAvailability)}%`}
+              icon={Users}
+              description="Next 4 weeks average"
+            />
+          </div>
+
+          <Tabs defaultValue="calendar" className="space-y-4">
+            <TabsList>
+              <TabsTrigger value="calendar">Payment Calendar</TabsTrigger>
+              <TabsTrigger value="settlement">Settlement List</TabsTrigger>
+              <TabsTrigger value="changelog">Change Log</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="calendar">
+              <EnhancedPaymentCalendar filteredProjects={filteredProjects} />
+            </TabsContent>
+
+            <TabsContent value="settlement">
+              <SettlementList filteredProjects={filteredProjects} />
+            </TabsContent>
+
+            <TabsContent value="changelog">
+              <RecentAuditLog />
+            </TabsContent>
+          </Tabs>
+        </TabsContent>
+
+        <TabsContent value="list" className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Project Management</h1>
+              <h2 className="text-xl font-semibold text-foreground">Project List</h2>
           <p className="text-sm text-muted-foreground mt-1">Total {projects.length} projects</p>
         </div>
         <Button className="gap-2" onClick={() => setDialogOpen(true)}>
@@ -341,13 +373,14 @@ export default function ProjectsPage() {
             setEditingProject(null)
           }
         }}
-        companies={companies}
-        people={people}
-        settings={settings}
-        onSubmit={editingProject ? handleUpdateProject : handleCreate}
+        companies={companies.map((company) => ({ id: company.id, name: company.name }))}
+        people={people.map((person) => ({ id: person.id, name: person.name, role: person.role }))}
+        onSubmit={handleProjectFormSubmit}
         onAddCompany={handleAddCompany}
-        initialData={editingProject ? projectToContractData(editingProject, contracts) : undefined}
+        initialValues={editingProject ? toProjectFormValues(editingProject) : undefined}
       />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

@@ -17,17 +17,19 @@ function generateUUID(): string {
   })
 }
 import type { Database, Json } from "@/lib/supabase/types.gen"
-import type {
-  Company,
-  Contact,
-  Person,
-  Contract,
-  Project,
-  Milestone,
-  WorkItem,
-  Settings,
-  TimeEntry,
-  WorkItemTemplate,
+import {
+  DEFAULT_RESOURCE_FILTERS,
+  type Company,
+  type Contact,
+  type Person,
+  type Contract,
+  type Project,
+  type Milestone,
+  type WorkItem,
+  type Settings,
+  type TimeEntry,
+  type WorkItemTemplate,
+  type ResourceFilterPreferences,
 } from "@/lib/types"
 
 type Supabase = ReturnType<typeof getBrowserSupabaseClient>
@@ -51,6 +53,8 @@ export type WorkItemUpdateInput = Partial<Omit<WorkItem, "projectId" | "actuals"
 
 const WORK_ITEM_STATUSES: WorkItem["status"][] = ["예정됨", "진행중", "완료됨", "지연됨"]
 const ACTIVE_ASSIGNMENT_STATUSES: WorkItem["status"][] = ["예정됨", "진행중", "지연됨"]
+const RESOURCE_DATE_PRESETS = ["this_week", "next_week", "this_month", "next_month", "custom"] as const
+const RESOURCE_STATUS_VALUES = ["overloaded", "optimal", "available", "unassigned"] as const
 
 const toDate = (value: string | null) => (value ? new Date(value) : undefined)
 const toDateOnlyString = (value: Date | string) => {
@@ -59,6 +63,44 @@ const toDateOnlyString = (value: Date | string) => {
     throw new Error("Invalid date provided for work item.")
   }
   return date.toISOString().split("T")[0]
+}
+
+function sanitizeResourceFilters(input?: Partial<ResourceFilterPreferences> | null): ResourceFilterPreferences {
+  const preset = input?.datePreset && RESOURCE_DATE_PRESETS.includes(input.datePreset) ? input.datePreset : DEFAULT_RESOURCE_FILTERS.datePreset
+
+  const customRange = input?.customRange
+    ? {
+        from: input.customRange.from ?? null,
+        to: input.customRange.to ?? null,
+      }
+    : undefined
+
+  const roleValues: Person["role"][] = ["PM", "Designer", "Dev", "No-code", "QA", "Sales"]
+  const roles = Array.isArray(input?.roles)
+    ? (input.roles.filter((role): role is Person["role"] => typeof role === "string" && roleValues.includes(role as Person["role"])) as Person["role"][])
+    : []
+  const contractTypes = Array.isArray(input?.contractTypes)
+    ? (input.contractTypes.filter((type): type is Contract["contractType"] =>
+        typeof type === "string" && ["정규직", "계약직", "프리랜서"].includes(type),
+      ) as Contract["contractType"][])
+    : []
+  const statuses = Array.isArray(input?.statuses)
+    ? (input.statuses.filter(
+        (status): status is ResourceFilterPreferences["statuses"][number] =>
+          typeof status === "string" && RESOURCE_STATUS_VALUES.includes(status as ResourceFilterPreferences["statuses"][number]),
+      ) as ResourceFilterPreferences["statuses"])
+    : []
+
+  const search = typeof input?.search === "string" ? input.search : ""
+
+  return {
+    datePreset: preset,
+    customRange,
+    roles,
+    contractTypes,
+    statuses,
+    search,
+  }
 }
 
 const assertWorkItemWindow = (start: Date, end: Date) => {
@@ -207,6 +249,12 @@ const buildWorkItemUpdatePayload = (updates: WorkItemUpdateInput, existing: Work
   if (updates.estimatedWorkHours !== undefined) {
     payload.estimated_work_hours = updates.estimatedWorkHours ?? 0
   }
+  if (updates.actualHours !== undefined) {
+    payload.actual_hours = updates.actualHours ?? 0
+  }
+  if (updates.actualCost !== undefined) {
+    payload.actual_cost = updates.actualCost ?? 0
+  }
   if (updates.status !== undefined) {
     payload.status = normalizeWorkItemStatus(updates.status) as WorkItemRow["status"]
   }
@@ -264,6 +312,7 @@ const mapPerson = (row: PersonRow & { person_permissions?: PermissionRow | null 
 
 const mapMilestone = (row: MilestoneRow): Milestone => ({
   id: row.id,
+  contractId: row.contract_id, // Map contract_id from DB to contractId
   kind: row.kind as Milestone["kind"],
   dueDate: toDate(row.due_date),
   amount: row.amount,
@@ -285,13 +334,15 @@ const mapWorkItem = (row: WorkItemRow): WorkItem => ({
   estimatedWorkAmount: row.estimated_work_amount ?? undefined,
   estimatedWorkHours: row.estimated_work_hours ?? undefined,
   estimatedCost: row.estimated_cost ?? undefined,
+  actualHours: row.actual_hours ?? undefined,
+  actualCost: row.actual_cost ?? undefined,
   status: (row.status as WorkItem["status"]) ?? "예정됨",
 })
 
 const mapProject = (
   row: ProjectRow & { milestones?: MilestoneRow[]; work_items?: WorkItemRow[]; contracts?: ContractRow[] },
 ): Project => {
-  // Get the first contract for project metadata (or aggregate from all contracts)
+  // Get the first contract for basic project metadata (company, sales, PM)
   const primaryContract = row.contracts?.[0]
   const contractIds = (row.contract_ids as string[]) ?? []
 
@@ -300,20 +351,12 @@ const mapProject = (
     contractIds,
     name: row.name,
     status: row.status as Project["status"],
-    // Contract information - use first contract or aggregate
+    // Project information (lightweight) - use first contract for company/sales/PM
     salesOwnerId: primaryContract?.sales_owner_id ?? "",
     pmOwnerId: primaryContract?.pm_owner_id ?? undefined,
     companyId: primaryContract?.company_id ?? "",
-    contractType: (primaryContract?.contract_type as Project["contractType"]) ?? "턴키",
-    projectTypes: primaryContract?.project_types ?? [],
-    devModes: primaryContract?.dev_modes ?? [],
-    amount: primaryContract ? Number(primaryContract.amount) : 0,
-    depositDate: primaryContract?.deposit_date ? toDate(primaryContract.deposit_date) : undefined,
-    startDate: primaryContract?.start_date ? toDate(primaryContract.start_date) : undefined,
-    expectedEndDate: primaryContract?.expected_end_date ? toDate(primaryContract.expected_end_date) : undefined,
-    actualEndDate: primaryContract?.actual_end_date ? toDate(primaryContract.actual_end_date) : undefined,
-    notes: primaryContract?.notes ?? undefined,
-    milestones: (row.milestones ?? []).map(mapMilestone),
+    projectTypes: primaryContract?.project_types ?? [], // Project types from first contract
+    notes: undefined, // Notes moved to Contract
     workItems: (row.work_items ?? []).map(mapWorkItem),
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
@@ -337,6 +380,10 @@ const mapContract = (row: ContractRow & { milestones?: MilestoneRow[] }): Contra
   actualEndDate: toDate(row.actual_end_date),
   status: row.status ?? undefined,
   notes: row.notes ?? undefined,
+  // File uploads
+  srsFileUrl: row.srs_file_url ?? undefined,
+  estimateFileUrl: row.estimate_file_url ?? undefined,
+  serviceContractFileUrl: row.service_contract_file_url ?? undefined,
   milestones: (row.milestones ?? []).map(mapMilestone),
   createdAt: new Date(row.created_at),
   updatedAt: new Date(row.updated_at),
@@ -348,8 +395,8 @@ const mapTimeEntry = (row: TimeEntryRow): TimeEntry => ({
   projectId: row.project_id,
   assigneeId: row.assignee_id,
   date: row.date,
-  expectedHours: row.expected_hours,
-  actualHours: row.actual_hours,
+  expectedHours: row.expected_hours ? Number(row.expected_hours) : 0,
+  actualHours: Number(row.actual_hours),
   isModified: row.is_modified,
   notes: row.notes ?? undefined,
   status: row.status ?? undefined,
@@ -740,6 +787,13 @@ export async function fetchWorkItemsByAssignee(assigneeId: string) {
   return (data ?? []).map(mapWorkItem)
 }
 
+export async function fetchWorkItemById(workItemId: string) {
+  const client = supabase()
+  const { data, error } = await client.from("work_items").select("*").eq("id", workItemId).single()
+  if (error) throw error
+  return mapWorkItem(data)
+}
+
 export async function createWorkItem(projectId: string, workItem: WorkItemInsertInput) {
   const client = supabase()
   const resolvedProjectId = workItem.projectId ?? projectId
@@ -842,6 +896,9 @@ export async function createContract(contract: Contract) {
     actual_end_date: rest.actualEndDate ? rest.actualEndDate.toISOString().split("T")[0] : null,
     status: rest.status ?? null,
     notes: rest.notes ?? null,
+    srs_file_url: rest.srsFileUrl ?? null,
+    estimate_file_url: rest.estimateFileUrl ?? null,
+    service_contract_file_url: rest.serviceContractFileUrl ?? null,
   })
   if (error) throw error
 
@@ -900,6 +957,9 @@ export async function updateContract(contractId: string, updates: Partial<Contra
   if (rest.actualEndDate !== undefined) contractUpdate.actual_end_date = rest.actualEndDate ? rest.actualEndDate.toISOString().split("T")[0] : null
   if (rest.status !== undefined) contractUpdate.status = rest.status ?? null
   if (rest.notes !== undefined) contractUpdate.notes = rest.notes ?? null
+  if (rest.srsFileUrl !== undefined) contractUpdate.srs_file_url = rest.srsFileUrl ?? null
+  if (rest.estimateFileUrl !== undefined) contractUpdate.estimate_file_url = rest.estimateFileUrl ?? null
+  if (rest.serviceContractFileUrl !== undefined) contractUpdate.service_contract_file_url = rest.serviceContractFileUrl ?? null
 
   if (Object.keys(contractUpdate).length > 0) {
     const { error } = await client
@@ -1076,32 +1136,78 @@ export async function fetchSettings(): Promise<Settings | null> {
   const client = supabase()
   const { data } = await client.from("settings").select("*").limit(1).maybeSingle()
   if (!data) return null
+  
+  // Convert work_days_by_month JSONB to Record<string, string[]>
+  let workDaysByMonth: Record<string, string[]> = {}
+  if ((data as any).work_days_by_month && typeof (data as any).work_days_by_month === 'object') {
+    workDaysByMonth = (data as any).work_days_by_month as Record<string, string[]>
+  }
+  
   return {
     projectTypes: data.project_types,
     devModes: data.dev_modes,
     tags: data.tags ?? [], // Handle null
     workHoursPerDay: data.work_hours_per_day,
-    workDaysThisMonth: data.work_days_this_month,
+    workDaysByMonth,
+    resourceFilters: sanitizeResourceFilters((data.resource_filter_preferences as Partial<ResourceFilterPreferences> | null) ?? null),
   }
+}
+
+let resourceFilterColumnAvailable = true
+
+function isMissingResourceColumnError(error: { code?: string | null; message?: string | null }) {
+  if (!error) return false
+  if (error.code === "42703") return true
+  const msg = error.message ?? ""
+  return msg.includes("resource_filter_preferences")
 }
 
 export async function updateSettingsRow(settings: Partial<Settings>) {
   const client = supabase()
   const { data } = await client.from("settings").select("id").limit(1).maybeSingle()
-  const payload: Partial<SettingsRow> = {
+  const payload: any = {
     project_types: settings.projectTypes,
     dev_modes: settings.devModes,
     tags: settings.tags,
     work_hours_per_day: settings.workHoursPerDay,
-    work_days_this_month: settings.workDaysThisMonth,
+    work_days_by_month: settings.workDaysByMonth ?? {},
+    resource_filter_preferences:
+      resourceFilterColumnAvailable ? sanitizeResourceFilters(settings.resourceFilters ?? DEFAULT_RESOURCE_FILTERS) : undefined,
   }
   if (data) {
-    await client.from("settings").update(payload).eq("id", data.id)
+    const { error } = await client.from("settings").update(payload).eq("id", data.id)
+    if (error) {
+      if (isMissingResourceColumnError(error) && resourceFilterColumnAvailable) {
+        resourceFilterColumnAvailable = false
+        const fallbackPayload = { ...payload }
+        delete fallbackPayload.resource_filter_preferences
+        const retry = await client.from("settings").update(fallbackPayload).eq("id", data.id)
+        if (retry.error) {
+          throw retry.error
+        }
+        return
+      }
+      throw error
+    }
   } else {
-    await client.from("settings").insert({
+    const payloadInsert: SettingsRow = {
       id: generateUUID(),
       ...payload,
-    } as SettingsRow)
+    }
+    const { error } = await client.from("settings").insert(payloadInsert)
+    if (error) {
+      if (isMissingResourceColumnError(error) && resourceFilterColumnAvailable) {
+        resourceFilterColumnAvailable = false
+        const fallbackPayload = { ...payloadInsert }
+        delete fallbackPayload.resource_filter_preferences
+        const retry = await client.from("settings").insert(fallbackPayload as SettingsRow)
+        if (retry.error) {
+          throw retry.error
+        }
+        return
+      }
+      throw error
+    }
   }
 }
 

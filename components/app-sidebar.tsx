@@ -20,7 +20,7 @@ type NavigationItem = {
 }
 
 const navigation: NavigationItem[] = [
-  { name: "Manager Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "admin" },
+  { name: "Status Board", href: "/dashboard", icon: LayoutDashboard, permission: "admin" },
   { name: "Project Management", href: "/projects", icon: FolderKanban, permission: "project" },
   { name: "Personal Task Management", href: "/personal-work", icon: ClipboardList, permission: null },
   { name: "Client Management", href: "/companies", icon: Building2, permission: "company" },

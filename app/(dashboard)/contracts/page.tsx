@@ -6,7 +6,7 @@ import { Plus } from "lucide-react"
 import { ContractFilters } from "@/components/contracts/contract-filters"
 import { ContractsTable } from "@/components/contracts/contracts-table"
 import { ContractDetailView } from "@/components/contracts/contract-detail-view"
-import { ContractFormDialog } from "@/components/contracts/contract-form-dialog"
+import { ContractFormDialog, type ContractFormValues } from "@/components/contracts/contract-form-dialog"
 import { useContractsQuery, useCreateContract, useUpdateContract } from "@/lib/hooks/api/use-contracts"
 import { useCompanies } from "@/lib/hooks/api/use-companies"
 import { usePeopleQuery } from "@/lib/hooks/api/use-people"
@@ -100,14 +100,42 @@ export default function ContractsPage() {
     }
   }
 
-  const handleCreate = async (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
+  const normalizeDateInput = (value?: string) => (value ? new Date(value) : undefined)
+
+  const contractFormValuesToContract = (values: ContractFormValues): Contract => ({
+    id: crypto.randomUUID(),
+    projectId: values.projectId,
+    projectName: values.projectName ?? "",
+    companyId: values.companyId,
+    salesOwnerId: values.salesOwnerId,
+    pmOwnerId: undefined,
+    contractType: values.contractType,
+    projectTypes: [],
+    devModes: values.developmentType ? [values.developmentType] : [],
+    amount: values.contractAmount,
+    startDate: normalizeDateInput(values.startDate),
+    expectedEndDate: normalizeDateInput(values.endDate),
+    notes: values.notes,
+    srsFileUrl: values.srsFileUrl,
+    estimateFileUrl: values.quotationFileUrl,
+    serviceContractFileUrl: values.serviceContractFileUrl,
+    milestones: (values.milestones ?? []).map((milestone) => ({
+      id: milestone.id ?? crypto.randomUUID(),
+      contractId: "",
+      kind: milestone.kind,
+      amount: milestone.amount,
+      dueDate: normalizeDateInput(milestone.dueDate),
+      paid: milestone.paid,
+      paidDate: normalizeDateInput(milestone.paidDate),
+      memo: milestone.memo,
+    })),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+
+  const handleCreate = async (formValues: ContractFormValues) => {
     try {
-      const newContract: Contract = {
-        ...contractData,
-        id: crypto.randomUUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
+      const newContract = contractFormValuesToContract(formValues)
       await createContract.mutateAsync(newContract)
       toast({
         title: "Registration Complete",
@@ -170,9 +198,7 @@ export default function ContractsPage() {
       <ContractFormDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
-        companies={companies}
-        people={people}
-        settings={settings}
+        people={people.map((person) => ({ id: person.id, name: person.name, role: person.role }))}
         onSubmit={handleCreate}
       />
     </div>

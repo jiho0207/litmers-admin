@@ -54,7 +54,7 @@ export function WorkItemDialog({
 
   const [personOpen, setPersonOpen] = useState(false)
 
-  // ✅ 근무일 계산 함수 (설정된 workDaysThisMonth 기반)
+  // ✅ 근무일 계산 함수 (설정된 workDaysByMonth 기반)
   const calculateWorkDays = (start: Date, end: Date): string[] => {
     const startDate = new Date(start)
     const endDate = new Date(end)
@@ -65,7 +65,9 @@ export function WorkItemDialog({
         2,
         "0",
       )}`
-      if (settings.workDaysThisMonth.includes(dateStr)) {
+      const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
+      const monthWorkDays = settings.workDaysByMonth[monthKey] ?? []
+      if (monthWorkDays.includes(dateStr)) {
         days.push(dateStr)
       }
     }

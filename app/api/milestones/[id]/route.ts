@@ -7,9 +7,9 @@ import { getServiceSupabaseClient } from "@/lib/supabase/server"
 const updateMilestoneSchema = z.object({
   kind: z.enum(["선금", "중도금", "잔금"]).optional(),
   amount: z.number().min(0, "금액은 0 이상이어야 합니다.").optional(),
-  dueDate: z.string().optional().transform((val) => (val ? new Date(val) : undefined)),
+  dueDate: z.string().optional(), // Already in YYYY-MM-DD format from client
   paid: z.boolean().optional(),
-  paidDate: z.string().optional().transform((val) => (val ? new Date(val) : undefined)),
+  paidDate: z.string().optional(), // Already in YYYY-MM-DD format from client
   memo: z.string().trim().optional(),
 })
 
@@ -37,10 +37,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const updateData: Record<string, any> = {}
     if (validated.kind !== undefined) updateData.kind = validated.kind as "선금" | "중도금" | "잔금"
-    if (validated.dueDate !== undefined) updateData.due_date = validated.dueDate.toISOString().split("T")[0]
+    if (validated.dueDate !== undefined) updateData.due_date = validated.dueDate // Already in YYYY-MM-DD format
     if (validated.amount !== undefined) updateData.amount = validated.amount
     if (validated.paid !== undefined) updateData.paid = validated.paid
-    if (validated.paidDate !== undefined) updateData.paid_date = validated.paidDate ? validated.paidDate.toISOString().split("T")[0] : null
+    if (validated.paidDate !== undefined) updateData.paid_date = validated.paidDate || null // Already in YYYY-MM-DD format
     if (validated.memo !== undefined) updateData.memo = validated.memo ?? null
     updateData.updated_at = new Date().toISOString()
 

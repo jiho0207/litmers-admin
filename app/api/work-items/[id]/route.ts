@@ -15,6 +15,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json()
     const validated = updateWorkItemSchema.parse(body)
 
+    // Fetch old work item for comparison
+    const { fetchWorkItemById } = await import("@/lib/supabase/repositories")
+    const oldWorkItem = await fetchWorkItemById(workItemId).catch(() => undefined)
+
     // Update work item using repository function (handles workload validation)
     const updated = await updateWorkItem(workItemId, {
       assigneeId: validated.assigneeId,
@@ -29,6 +33,29 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       estimatedWorkHours: validated.estimatedWorkHours,
       estimatedCost: validated.estimatedCost,
     })
+
+    // Update time entries if work item changed
+    try {
+      const { updateTimeEntriesForWorkItem } = await import("@/lib/time-entry/auto-create")
+      const { getServiceSupabaseClient } = await import("@/lib/supabase/server")
+      const service = await getServiceSupabaseClient()
+      const { data: settingsData } = await service.from("settings").select("*").limit(1).maybeSingle()
+      
+      if (settingsData) {
+        const settings = {
+          projectTypes: settingsData.project_types ?? [],
+          devModes: settingsData.dev_modes ?? [],
+          tags: settingsData.tags ?? [],
+          workHoursPerDay: settingsData.work_hours_per_day ?? 8,
+          workDaysByMonth: (settingsData.work_days_by_month as Record<string, string[]>) ?? {},
+          resourceFilters: undefined,
+        }
+        await updateTimeEntriesForWorkItem(updated, oldWorkItem, settings)
+      }
+    } catch (timeEntryError) {
+      console.error("[work-items PUT] Error updating time entries:", timeEntryError)
+      // Don't fail the work item update if time entry update fails
+    }
 
     // Map to API response format
     const response = {

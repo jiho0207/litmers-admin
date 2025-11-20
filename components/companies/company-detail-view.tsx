@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Plus, Trash2, Star, ArrowLeft, Edit2, Save, X } from "lucide-react"
-import { ProjectFormDialog } from "@/components/projects/project-form-dialog"
+import { ProjectFormDialog, type ProjectFormValues } from "@/components/projects/project-form-dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +25,9 @@ import { formatDateTime } from "@/lib/utils/format"
 import { useToast } from "@/hooks/use-toast"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { dataStore } from "@/lib/store"
+import { useStore } from "@/lib/hooks/use-store"
+import { useMemo } from "react"
+import type { Project, Person, PersonRole } from "@/lib/types"
 
 interface CompanyDetailViewProps {
   company: Company
@@ -73,6 +76,90 @@ export function CompanyDetailView({
   const [editedContact, setEditedContact] = useState<Contact | null>(null)
 
   const companyContracts = contracts.filter((c) => c.companyId === company.id)
+  const { projects, people: storePeople } = useStore()
+  
+  // Filter projects by company ID
+  const companyProjects = useMemo(() => {
+    return projects.filter((p) => p.companyId === company.id)
+  }, [projects, company.id])
+  
+  // Calculate profitability helper functions (same as Status Board > Projects)
+  const getProfitabilityColor = (profitability: number) => {
+    if (profitability >= 70) return "text-emerald-600 font-semibold"
+    if (profitability >= 50) return "text-emerald-500 font-semibold"
+    if (profitability >= 30) return "text-amber-500 font-semibold"
+    if (profitability >= 10) return "text-orange-500 font-semibold"
+    return "text-red-500 font-semibold"
+  }
+
+  const getProfitabilityBgColor = (profitability: number) => {
+    if (profitability >= 70) return "bg-emerald-50 border-emerald-200"
+    if (profitability >= 50) return "bg-emerald-50/50 border-emerald-200/50"
+    if (profitability >= 30) return "bg-amber-50 border-amber-200"
+    if (profitability >= 10) return "bg-orange-50 border-orange-200"
+    return "bg-red-50 border-red-200"
+  }
+
+  const availabilityColor = (value: number) => {
+    if (value >= 70) return "text-emerald-600"
+    if (value >= 50) return "text-emerald-500"
+    if (value >= 30) return "text-amber-500"
+    if (value >= 10) return "text-orange-500"
+    return "text-red-500"
+  }
+
+  // Calculate project resources (same logic as Status Board > Projects)
+  const projectResources = useMemo(() => {
+    return companyProjects.map((project) => {
+      const assignedPeople = new Set<string>()
+      const roleCounts: Record<PersonRole, number> = {
+        PM: 0,
+        Designer: 0,
+        Dev: 0,
+        "No-code": 0,
+        QA: 0,
+        Sales: 0,
+      }
+      let totalWorkHours = 0
+      let totalWorkload = 0
+      let peopleCount = 0
+      let totalEstimatedCost = 0
+
+      project.workItems?.forEach((workItem) => {
+        if (workItem.assigneeId) {
+          assignedPeople.add(workItem.assigneeId)
+          const person = storePeople.find((p) => p.id === workItem.assigneeId)
+          if (person) {
+            roleCounts[person.role] = (roleCounts[person.role] || 0) + 1
+            totalWorkHours += workItem.estimatedWorkHours || 0
+            totalWorkload += workItem.workloadPct || 0
+            peopleCount++
+          }
+        }
+        totalEstimatedCost += workItem.estimatedCost || 0
+      })
+
+      const avgWorkload = peopleCount > 0 ? totalWorkload / peopleCount : 0
+      const roleDistribution = Object.entries(roleCounts)
+        .filter(([_, count]) => count > 0)
+        .map(([role, count]) => `${role} ${count}`)
+        .join(", ")
+
+      // Calculate profitability: 100 * (1 - (예상 비용 / 전체 계약 금액))
+      const contractAmount = project.amount || 0
+      const profitability = contractAmount > 0 ? 100 * (1 - totalEstimatedCost / contractAmount) : 0
+
+      return {
+        project,
+        assignedPeople: Array.from(assignedPeople).map((id) => storePeople.find((p) => p.id === id)).filter((p): p is Person => p !== undefined),
+        roleDistribution,
+        totalWorkHours,
+        avgWorkload,
+        peopleCount,
+        profitability,
+      }
+    })
+  }, [companyProjects, storePeople])
 
   const applyUpdatedCompany = useCallback((next?: Company | void) => {
     if (!next) return
@@ -253,12 +340,35 @@ export function CompanyDetailView({
     return unsubscribe
   }, [])
 
-  const handleProjectSubmit = (contractData: Omit<Contract, "id" | "createdAt" | "updatedAt">) => {
-    dataStore.addContract(contractData)
-    toast({
-      title: "프로젝트 추가 완료",
-      description: "새 프로젝트가 추가되었습니다.",
-    })
+  const handleProjectSubmit = async (projectData: ProjectFormValues) => {
+    try {
+      const newProject: Project = {
+        id: crypto.randomUUID(),
+        name: projectData.projectName,
+        contractIds: [],
+        status: "계획",
+        salesOwnerId: "",
+        pmOwnerId: projectData.pmOwnerId,
+        companyId: projectData.companyId || company.id,
+        projectTypes: [],
+        notes: projectData.notes,
+        workItems: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }
+
+      await dataStore.addProject(newProject)
+      toast({
+        title: "프로젝트 추가 완료",
+        description: "새 프로젝트가 추가되었습니다.",
+      })
+    } catch (error) {
+      toast({
+        title: "프로젝트 추가 실패",
+        description: error instanceof Error ? error.message : "프로젝트를 추가하지 못했습니다.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleAddCompany = (companyData: Omit<Company, "id" | "createdAt" | "updatedAt">) => {
@@ -287,7 +397,7 @@ export function CompanyDetailView({
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="overview">개요</TabsTrigger>
           <TabsTrigger value="contacts">담당자</TabsTrigger>
-          <TabsTrigger value="contracts">계약</TabsTrigger>
+          <TabsTrigger value="projects">Projects</TabsTrigger>
           <TabsTrigger value="logs">로그</TabsTrigger>
         </TabsList>
 
@@ -566,44 +676,102 @@ export function CompanyDetailView({
           </div>
         </TabsContent>
 
-        <TabsContent value="contracts" className="space-y-4 mt-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>계약 목록</CardTitle>
+        <TabsContent value="projects" className="space-y-4 mt-6">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium">Projects ({companyProjects.length})</h3>
               <Button onClick={() => setShowProjectDialog(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 프로젝트 추가하기
               </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-medium">관련 계약 ({companyContracts.length}개)</h3>
+            </div>
+            {companyProjects.length === 0 ? (
+              <div className="text-center py-12">
+                <p className="text-sm text-muted-foreground">No projects for this company yet.</p>
               </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {projectResources.map(({ project, assignedPeople, roleDistribution, totalWorkHours, avgWorkload, peopleCount, profitability }) => {
+                  const salesOwner = storePeople.find((p) => p.id === project.salesOwnerId)
+                  const pmOwner = project.pmOwnerId ? storePeople.find((p) => p.id === project.pmOwnerId) : null
+
+                  return (
+                    <Card key={project.id} className={`p-4 border-2 ${getProfitabilityBgColor(profitability)}`}>
               <div className="space-y-3">
-                {companyContracts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">관련 계약이 없습니다.</p>
-                ) : (
-                  companyContracts.map((contract) => (
-                    <div key={contract.id} className="rounded-lg border border-border p-4 space-y-2">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <div className="font-semibold text-base">{project.name}</div>
+                            {project.companyId && (
+                              <div className="text-sm text-muted-foreground">Company ID: {project.companyId}</div>
+                            )}
+                            <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                              {salesOwner && (
+                                <div>
+                                  <span className="font-medium">Sales: </span>
+                                  <span>{salesOwner.name}</span>
+                                </div>
+                              )}
+                              {pmOwner && (
+                                <div>
+                                  <span className="font-medium">PM: </span>
+                                  <span>{pmOwner.name}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <Badge variant={project.status === "진행" ? "default" : "outline"}>{project.status}</Badge>
+                        </div>
+                        <div className="space-y-2 text-sm">
+                          <div className={`p-2 rounded-md border ${getProfitabilityBgColor(profitability)}`}>
                       <div className="flex items-center justify-between">
-                        <h4
-                          className="font-medium hover:underline cursor-pointer text-primary"
-                          onClick={() => router.push(`/projects?projectId=${contract.projectId}`)}
-                        >
-                          {contract.projectName}
-                        </h4>
-                        <Badge variant="outline">{contract.contractType}</Badge>
+                              <span className="text-muted-foreground">Expected Profitability: </span>
+                              <span className={getProfitabilityColor(profitability)}>
+                                {profitability.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Assigned: </span>
+                            <span className="font-semibold">{peopleCount} people</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Roles: </span>
+                            <span>{roleDistribution || "None"}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Work Hours: </span>
+                            <span>{totalWorkHours.toFixed(1)}h</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">Avg Workload: </span>
+                            <span className={availabilityColor(100 - avgWorkload)}>{avgWorkload.toFixed(1)}%</span>
+                          </div>
+                        </div>
+                        {assignedPeople.length > 0 && (
+                          <div className="flex items-center gap-2 pt-2 border-t">
+                            <div className="flex -space-x-2">
+                              {assignedPeople.slice(0, 5).map((person) => (
+                                <div
+                                  key={person.id}
+                                  className="w-8 h-8 rounded-full bg-primary/10 border-2 border-background flex items-center justify-center text-xs font-semibold"
+                                  title={person.name}
+                                >
+                                  {person.name.charAt(0)}
+                                </div>
+                              ))}
+                            </div>
+                            {assignedPeople.length > 5 && (
+                              <span className="text-xs text-muted-foreground">+{assignedPeople.length - 5}</span>
+                            )}
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        {new Date(contract.startDate).toLocaleDateString()} ~{" "}
-                        {new Date(contract.expectedEndDate).toLocaleDateString()}
+                        )}
                       </div>
-                    </div>
-                  ))
-                )}
+                    </Card>
+                  )
+                })}
               </div>
-            </CardContent>
-          </Card>
+            )}
+          </div>
         </TabsContent>
 
         <TabsContent value="logs" className="space-y-4 mt-6">
@@ -653,7 +821,6 @@ export function CompanyDetailView({
         onOpenChange={setShowProjectDialog}
         companies={companies.map((c) => ({ id: c.id, name: c.name }))}
         people={people.map((p) => ({ id: p.id, name: p.name, role: p.role }))}
-        settings={settings}
         onSubmit={handleProjectSubmit}
         onAddCompany={handleAddCompany}
       />

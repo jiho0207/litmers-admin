@@ -4,17 +4,34 @@ import { z } from "zod"
 import { handleAuthorizationError, requireSettingsAccess } from "@/lib/auth/permissions"
 import { getServiceSupabaseClient, createScopedServerClient } from "@/lib/supabase/server"
 import type { Database } from "@/lib/supabase/types.gen"
-import type { Settings } from "@/lib/types"
+import { DEFAULT_RESOURCE_FILTERS, type ResourceFilterPreferences, type Settings } from "@/lib/types"
 
 export const dynamic = "force-dynamic"
 export const runtime = "nodejs"
+
+const resourceFilterSchema = z.object({
+  datePreset: z.enum(["this_week", "next_week", "this_month", "next_month", "custom"]).optional(),
+  customRange: z
+    .object({
+      from: z.string().nullable().optional(),
+      to: z.string().nullable().optional(),
+    })
+    .optional(),
+  roles: z.array(z.string()).optional(),
+  contractTypes: z.array(z.string()).optional(),
+  statuses: z
+    .array(z.enum(["overloaded", "optimal", "available", "unassigned"]))
+    .optional(),
+  search: z.string().optional(),
+})
 
 const updateSettingsSchema = z.object({
   projectTypes: z.array(z.string()).optional(),
   devModes: z.array(z.string()).optional(),
   tags: z.array(z.string()).optional(),
   workHoursPerDay: z.number().min(1).max(24).optional(),
-  workDaysThisMonth: z.array(z.string()).optional(),
+  workDaysByMonth: z.record(z.array(z.string())).optional(), // {"YYYY-MM": ["YYYY-MM-DD", ...]}
+  resourceFilters: resourceFilterSchema.optional(),
 })
 
 type SettingsRow = Database["public"]["Tables"]["settings"]["Row"]
@@ -24,17 +41,59 @@ const DEFAULT_SETTINGS: Settings = {
   devModes: [],
   tags: [],
   workHoursPerDay: 8,
-  workDaysThisMonth: [],
+  workDaysByMonth: {},
+  resourceFilters: DEFAULT_RESOURCE_FILTERS,
+}
+
+let resourceFilterColumnAvailable = true
+
+function isMissingResourceColumnError(error: { code?: string | null; message?: string | null }) {
+  if (!error) return false
+  if (error.code === "42703") return true
+  const msg = error.message ?? ""
+  return msg.includes("resource_filter_preferences")
+}
+
+function sanitizeResourceFilters(
+  value?: Partial<ResourceFilterPreferences> | null,
+): ResourceFilterPreferences {
+  const preset = value?.datePreset && ["this_week", "next_week", "this_month", "next_month", "custom"].includes(value.datePreset)
+    ? value.datePreset
+    : DEFAULT_RESOURCE_FILTERS.datePreset
+
+  return {
+    datePreset: preset,
+    customRange: value?.customRange
+      ? {
+          from: value.customRange.from ?? null,
+          to: value.customRange.to ?? null,
+        }
+      : undefined,
+    roles: Array.isArray(value?.roles) ? [...value.roles] : [],
+    contractTypes: Array.isArray(value?.contractTypes) ? [...value.contractTypes] : [],
+    statuses: Array.isArray(value?.statuses) ? [...value.statuses] : [],
+    search: typeof value?.search === "string" ? value.search : "",
+  }
 }
 
 function mapSettings(row: SettingsRow | null): Settings | null {
   if (!row) return null
+  
+  // Convert work_days_by_month JSONB to Record<string, string[]>
+  let workDaysByMonth: Record<string, string[]> = {}
+  if (row.work_days_by_month && typeof row.work_days_by_month === 'object') {
+    workDaysByMonth = row.work_days_by_month as Record<string, string[]>
+  }
+  
   return {
     projectTypes: row.project_types ?? [],
     devModes: row.dev_modes ?? [],
     tags: row.tags ?? [],
     workHoursPerDay: row.work_hours_per_day ?? DEFAULT_SETTINGS.workHoursPerDay,
-    workDaysThisMonth: row.work_days_this_month ?? [],
+    workDaysByMonth,
+    resourceFilters: sanitizeResourceFilters(
+      (row.resource_filter_preferences as Partial<ResourceFilterPreferences> | null) ?? null,
+    ),
   }
 }
 
@@ -65,7 +124,18 @@ async function upsertSettingsDirect(updates: Partial<Settings>) {
   if (updates.devModes !== undefined) payload.dev_modes = updates.devModes
   if (updates.tags !== undefined) payload.tags = updates.tags
   if (updates.workHoursPerDay !== undefined) payload.work_hours_per_day = updates.workHoursPerDay
-  if (updates.workDaysThisMonth !== undefined) payload.work_days_this_month = updates.workDaysThisMonth
+  if (updates.workDaysByMonth !== undefined) {
+    // Merge with existing work days by month
+    const currentSettings = await fetchSettingsDirect()
+    const merged = {
+      ...(currentSettings?.workDaysByMonth ?? {}),
+      ...updates.workDaysByMonth,
+    }
+    payload.work_days_by_month = merged as any
+  }
+  if (updates.resourceFilters !== undefined && resourceFilterColumnAvailable) {
+    payload.resource_filter_preferences = sanitizeResourceFilters(updates.resourceFilters)
+  }
   // Always update updated_at timestamp
   payload.updated_at = new Date().toISOString()
 
@@ -75,6 +145,18 @@ async function upsertSettingsDirect(updates: Partial<Settings>) {
     console.log("[upsertSettingsDirect] Updating existing settings, id:", data.id)
     const { error: updateError } = await service.from("settings").update(payload).eq("id", data.id)
     if (updateError) {
+      if (isMissingResourceColumnError(updateError) && resourceFilterColumnAvailable) {
+        resourceFilterColumnAvailable = false
+        const fallbackPayload = { ...payload }
+        delete fallbackPayload.resource_filter_preferences
+        const { error: retryError } = await service.from("settings").update(fallbackPayload).eq("id", data.id)
+        if (retryError) {
+          console.error("[upsertSettingsDirect] Update retry error:", retryError)
+          throw new Error(`Failed to update settings: ${retryError.message}`)
+        }
+        console.log("[upsertSettingsDirect] Settings updated without resource filters (column missing)")
+        return data.id
+      }
       console.error("[upsertSettingsDirect] Update error:", updateError)
       throw new Error(`Failed to update settings: ${updateError.message}`)
     }
@@ -91,13 +173,25 @@ async function upsertSettingsDirect(updates: Partial<Settings>) {
     dev_modes: updates.devModes ?? [],
     tags: updates.tags ?? [],
     work_hours_per_day: updates.workHoursPerDay ?? 8,
-    work_days_this_month: updates.workDaysThisMonth ?? [],
+    work_days_by_month: (updates.workDaysByMonth ?? {}) as any,
     created_at: now,
     updated_at: now,
+    resource_filter_preferences: resourceFilterColumnAvailable ? sanitizeResourceFilters(updates.resourceFilters) : undefined,
   }
   
-  const { error: insertError } = await service.from("settings").insert(fullPayload)
-  if (insertError) {
+    const { error: insertError } = await service.from("settings").insert(fullPayload)
+    if (insertError) {
+      if (isMissingResourceColumnError(insertError) && resourceFilterColumnAvailable) {
+        resourceFilterColumnAvailable = false
+        const fallbackPayload = { ...fullPayload }
+        delete fallbackPayload.resource_filter_preferences
+      const { error: retryError } = await service.from("settings").insert(fallbackPayload)
+      if (retryError) {
+        console.error("[upsertSettingsDirect] Insert retry error:", retryError)
+        throw new Error(`Failed to insert settings: ${retryError.message}`)
+      }
+      return id
+    }
     console.error("[upsertSettingsDirect] Insert error:", insertError)
     throw new Error(`Failed to insert settings: ${insertError.message}`)
   }
@@ -216,30 +310,6 @@ export async function PUT(request: NextRequest) {
     console.log("[Settings API PUT] Upserting settings")
     await upsertSettingsDirect(updatedSettings)
     console.log("[Settings API PUT] Settings upserted successfully")
-
-    // Create audit log
-    const serviceClient = await getServiceSupabaseClient()
-    const diff = Object.keys(validated).map((key) => ({
-      field: key,
-      old: currentSettings?.[key as keyof Settings],
-      new: updatedSettings[key as keyof Settings],
-    }))
-
-    console.log("[Settings API PUT] Creating audit log")
-    const { error: auditError } = await serviceClient.from("audit_logs").insert({
-      entity_type: "Setting",
-      entity_id: "global",
-      action: "UPDATE",
-      actor: personId,
-      at: new Date().toISOString(),
-      diff,
-      message: `Settings updated: ${Object.keys(validated).join(", ")}`,
-    })
-
-    if (auditError) {
-      console.error("[Settings API PUT] Audit log error (non-fatal):", auditError)
-      // Continue even if audit log fails
-    }
 
     const finalSettings = await fetchSettingsDirect()
     console.log("[Settings API PUT] Returning final settings")

@@ -16,10 +16,11 @@ interface MilestoneDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   milestone?: Milestone
+  contractId: string // Required: Contract ID this milestone belongs to
   onSubmit: (milestone: Omit<Milestone, "id"> | Milestone) => void
 }
 
-export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: MilestoneDialogProps) {
+export function MilestoneDialog({ open, onOpenChange, milestone, contractId, onSubmit }: MilestoneDialogProps) {
   const [formData, setFormData] = useState({
     kind: milestone?.kind || "선금",
     amount: milestone?.amount || 0,
@@ -55,10 +56,11 @@ export function MilestoneDialog({ open, onOpenChange, milestone, onSubmit }: Mil
     e.preventDefault()
     const milestoneData = {
       ...formData,
+      contractId, // Include contractId in milestone data
       dueDate: new Date(formData.dueDate),
       paidDate: formData.paid ? (formData.paidDate ? new Date(formData.paidDate) : new Date()) : undefined,
       memo: formData.memo?.trim() || undefined,
-      ...(milestone ? { id: milestone.id } : {}),
+      ...(milestone ? { id: milestone.id, contractId: milestone.contractId } : {}),
     }
     onSubmit(milestoneData as Milestone)
     onOpenChange(false)

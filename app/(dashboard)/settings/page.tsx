@@ -40,6 +40,10 @@ export default function SettingsPage() {
     workloadPct: 100,
     durationDays: 5,
   })
+  const [calendarMonthKey, setCalendarMonthKey] = useState<string>(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+  })
 
   const handleAddProjectType = async () => {
     if (!newProjectType.trim() || !settings) return
@@ -200,9 +204,20 @@ export default function SettingsPage() {
     }
   }
 
-  const handleWorkDaysChange = async (days: string[]) => {
+  const handleWorkDaysChange = async (days: string[], monthKey: string) => {
+    if (!settings) return
     try {
-      await updateSettings({ workDaysThisMonth: days })
+      // Update the specified month's work days
+      await updateSettings({
+        workDaysByMonth: {
+          ...settings.workDaysByMonth,
+          [monthKey]: days,
+        },
+      })
+      toast({
+        title: "Saved Successfully",
+        description: "Workdays have been updated.",
+      })
     } catch (error) {
       toast({
         title: "Error",
@@ -321,7 +336,11 @@ export default function SettingsPage() {
 
           <div className="space-y-2">
             <Label>Workdays This Month</Label>
-            <WorkDayCalendar selectedDays={settings.workDaysThisMonth} onDaysChange={handleWorkDaysChange} />
+            <WorkDayCalendar
+              selectedDays={settings.workDaysByMonth[calendarMonthKey] ?? []}
+              onDaysChange={handleWorkDaysChange}
+              onMonthChange={setCalendarMonthKey}
+            />
           </div>
         </CardContent>
       </Card>
@@ -495,14 +514,19 @@ export default function SettingsPage() {
                     <div className="space-y-1">
                       <Label className="text-xs">Default Assignee</Label>
                       <Select
-                        value={draftItem.assigneeId ?? ""}
-                        onValueChange={(value) => setDraftItem((prev) => ({ ...prev, assigneeId: value || undefined }))}
+                        value={draftItem.assigneeId ?? "UNASSIGNED"}
+                        onValueChange={(value) =>
+                          setDraftItem((prev) => ({
+                            ...prev,
+                            assigneeId: value === "UNASSIGNED" ? undefined : value,
+                          }))
+                        }
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Unassigned" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">Unassigned</SelectItem>
+                          <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
                           {people.map((person) => (
                             <SelectItem key={person.id} value={person.id}>
                               {person.name}

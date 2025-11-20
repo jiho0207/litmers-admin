@@ -67,33 +67,90 @@ export type Database = {
       audit_logs: {
         Row: {
           action: Database["public"]["Enums"]["audit_action"]
-          actor: string
-          at: string
+          actor_id: string | null
+          actor_name: string | null
+          created_at: string
           diff: Json | null
-          entity_id: string
-          entity_type: Database["public"]["Enums"]["audit_entity"]
-          id: number
-          message: string | null
+          entity_id: string | null
+          entity_type: string
+          id: string
+          ip_address: string | null
+          new_values: Json | null
+          old_values: Json | null
+          performed_at: string
+          search_vector: unknown | null
+          session_id: string | null
+          summary: string | null
+          user_agent: string | null
         }
         Insert: {
           action: Database["public"]["Enums"]["audit_action"]
-          actor: string
-          at?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          created_at?: string
           diff?: Json | null
-          entity_id: string
-          entity_type: Database["public"]["Enums"]["audit_entity"]
-          id?: number
-          message?: string | null
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          ip_address?: string | null
+          new_values?: Json | null
+          old_values?: Json | null
+          performed_at?: string
+          search_vector?: unknown | null
+          session_id?: string | null
+          summary?: string | null
+          user_agent?: string | null
         }
         Update: {
           action?: Database["public"]["Enums"]["audit_action"]
-          actor?: string
-          at?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          created_at?: string
           diff?: Json | null
-          entity_id?: string
-          entity_type?: Database["public"]["Enums"]["audit_entity"]
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          ip_address?: string | null
+          new_values?: Json | null
+          old_values?: Json | null
+          performed_at?: string
+          search_vector?: unknown | null
+          session_id?: string | null
+          summary?: string | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
+      audit_logs_archive: {
+        Row: Database["public"]["Tables"]["audit_logs"]["Row"]
+        Insert: Database["public"]["Tables"]["audit_logs"]["Insert"]
+        Update: Database["public"]["Tables"]["audit_logs"]["Update"]
+        Relationships: []
+      }
+      audit_log_policies: {
+        Row: {
+          archive_enabled: boolean
+          archive_table: string
+          id: number
+          last_run_at: string | null
+          retention_days: number
+          updated_at: string
+        }
+        Insert: {
+          archive_enabled?: boolean
+          archive_table?: string
           id?: number
-          message?: string | null
+          last_run_at?: string | null
+          retention_days?: number
+          updated_at?: string
+        }
+        Update: {
+          archive_enabled?: boolean
+          archive_table?: string
+          id?: number
+          last_run_at?: string | null
+          retention_days?: number
+          updated_at?: string
         }
         Relationships: []
       }
@@ -444,9 +501,10 @@ export type Database = {
           dev_modes: string[]
           id: string
           project_types: string[]
+          resource_filter_preferences: Json | null
           tags: string[] | null
           updated_at: string
-          work_days_this_month: string[]
+          work_days_by_month: Json
           work_hours_per_day: number
         }
         Insert: {
@@ -454,9 +512,10 @@ export type Database = {
           dev_modes?: string[]
           id?: string
           project_types?: string[]
+          resource_filter_preferences?: Json | null
           tags?: string[] | null
           updated_at?: string
-          work_days_this_month?: string[]
+          work_days_by_month?: Json
           work_hours_per_day?: number
         }
         Update: {
@@ -464,9 +523,10 @@ export type Database = {
           dev_modes?: string[]
           id?: string
           project_types?: string[]
+          resource_filter_preferences?: Json | null
           tags?: string[] | null
           updated_at?: string
-          work_days_this_month?: string[]
+          work_days_by_month?: Json
           work_hours_per_day?: number
         }
         Relationships: []
@@ -476,6 +536,8 @@ export type Database = {
           assignee_id: string
           created_at: string
           end_date: string | null
+          actual_cost: number
+          actual_hours: number
           estimated_cost: number
           estimated_work_amount: number
           estimated_work_hours: number
@@ -493,6 +555,8 @@ export type Database = {
           assignee_id: string
           created_at?: string
           end_date?: string | null
+          actual_cost?: number
+          actual_hours?: number
           estimated_cost?: number
           estimated_work_amount?: number
           estimated_work_hours?: number
@@ -510,6 +574,8 @@ export type Database = {
           assignee_id?: string
           created_at?: string
           end_date?: string | null
+          actual_cost?: number
+          actual_hours?: number
           estimated_cost?: number
           estimated_work_amount?: number
           estimated_work_hours?: number
